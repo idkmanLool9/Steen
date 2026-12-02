@@ -30,37 +30,40 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; user-select: none; -
 
 /* ---------- Bovenbalk ---------- */
 .topbar {
+  /* Loopt door tot onder de statusbalk van de iPad (zie status-bar-style in index.html);
+     rood zoals de balken in de folder, zodat de witte tijd/batterij leesbaar blijft. */
   position: sticky; top: 0; z-index: 20;
   height: calc(var(--topbar-h) + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px;
-  background: rgba(246, 244, 241, .94);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--line);
+  background: var(--accent); color: #fff;
 }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; white-space: nowrap; }
 .brand-mark {
-  width: 26px; height: 30px; background: var(--accent);
-  border-radius: 13px 13px 3px 3px; box-shadow: inset 0 -5px 0 rgba(0,0,0,.18);
+  width: 26px; height: 30px; background: #fff;
+  border-radius: 13px 13px 3px 3px; box-shadow: inset 0 -5px 0 rgba(0,0,0,.12);
 }
 .steps { display: flex; justify-content: center; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .steps::-webkit-scrollbar { display: none; }
 .step {
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px 6px 8px;
-  border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 560;
+  border: 0; border-radius: 999px; background: transparent; color: rgba(255,255,255,.86); font-weight: 560;
 }
 .step .num {
   display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-  background: var(--card); border: 1.5px solid var(--line); font-size: 14px; font-weight: 650;
+  background: transparent; border: 1.5px solid rgba(255,255,255,.7); font-size: 14px; font-weight: 650;
 }
-.step.done .num { background: var(--ink); border-color: var(--ink); color: #fff; }
+.step.done .num { background: #fff; border-color: #fff; color: var(--accent); }
 .step.done .num::after { content: "✓"; }
 .step.done .num { font-size: 0; }
 .step.done .num::after { font-size: 15px; }
-.step.active { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+.step.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
 .step.active .num { border-color: var(--accent); color: var(--accent); }
 .step.active.done .num { background: var(--accent); border-color: var(--accent); color: #fff; }
 .top-actions { display: flex; gap: 8px; }
+.top-actions .btn { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.45); color: #fff; }
+.top-actions .btn .badge { background: rgba(255,255,255,.28); color: #fff; }
+.top-actions #btn-nieuw { background: #fff; border-color: #fff; color: var(--accent); }
 
 /* ---------- Knoppen ---------- */
 .btn {
