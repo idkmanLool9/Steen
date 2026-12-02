@@ -212,6 +212,9 @@ h1.view-title { font-size: 24px; margin: 4px 2px 4px; letter-spacing: -.01em; }
 .sum-text b { display: block; font-size: 17px; margin: 1px 0; }
 .sum-text span { display: block; color: var(--muted); font-size: 14px; }
 .sum-text .todo { color: #b8afa4; font-weight: 500; }
+/* grafmaat: bovenaanzicht als plaatje */
+.graf-icoon .gi-graf { fill: #ece6de; stroke: #9a8f82; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.graf-icoon .gi-steen { fill: #6f6860; }
 .sum-next { margin-top: 6px; }
 .sum-note { margin: 12px 2px 0; font-size: 13px; color: var(--muted); text-align: center; }
 
@@ -263,8 +266,8 @@ h1.view-title { font-size: 24px; margin: 4px 2px 4px; letter-spacing: -.01em; }
 
 /* Maten */
 .maten { display: grid; gap: 16px; }
-.schetsen { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: end; }
-.schetsen svg { max-height: 340px; }
+.schetsen { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 0.85fr); gap: 16px; align-items: end; }
+.schetsen svg { max-height: 300px; }
 .maatvelden { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; align-items: start; }
 .maatvelden > p, .maatvelden > .btn { grid-column: 1 / -1; justify-self: start; }
 .maatvelden fieldset.graf { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); }
@@ -330,6 +333,17 @@ h1.view-title { font-size: 24px; margin: 4px 2px 4px; letter-spacing: -.01em; }
   border-radius: 20px; padding: 20px;
 }
 .dlg header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.dlg-graf { width: min(620px, 100%); }
+.graf-opties { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.graf-optie {
+  display: grid; justify-items: center; gap: 4px; padding: 14px 10px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--card); text-align: center;
+}
+.graf-optie b { font-size: 17px; }
+.graf-optie span { color: var(--muted); font-size: 14px; }
+.graf-optie.gekozen { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.graf-optie.gekozen .gi-graf { fill: var(--accent-soft); stroke: var(--accent); }
+.graf-velden { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
 .dlg h2 { margin: 0; font-size: 22px; }
 .dlg ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .dlg li {
@@ -366,7 +380,7 @@ h1.view-title { font-size: 24px; margin: 4px 2px 4px; letter-spacing: -.01em; }
   .view { padding-bottom: calc(150px + env(safe-area-inset-bottom)); padding-right: max(20px, env(safe-area-inset-right)); }
   .summary {
     position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: auto; z-index: 15;
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: center;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 8px; align-items: center;
     padding: 10px max(14px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
     border-left: 0; border-top: 1px solid var(--line);
     background: rgba(251, 250, 248, .96); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
@@ -377,50 +391,79 @@ h1.view-title { font-size: 24px; margin: 4px 2px 4px; letter-spacing: -.01em; }
   .sum-thumb img { max-width: 58px; max-height: 58px; }
   .sum-text b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sum-text span { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sum-next { margin: 0; width: auto; max-width: 190px; white-space: normal; line-height: 1.2; min-height: 62px; }
+  .sum-next { margin: 0; width: auto; max-width: 128px; padding: 0 12px; font-size: 15px; white-space: normal; line-height: 1.2; min-height: 58px; }
+  .sum-item { grid-template-columns: 46px minmax(0, 1fr); gap: 7px; padding: 5px; }
+  .sum-thumb { width: 46px; height: 46px; border-radius: 8px; }
+  .sum-thumb img { max-width: 42px; max-height: 42px; }
+  .sum-thumb .graf-icoon { width: 42px; height: 42px; }
+  .sum-text small { font-size: 10.5px; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sum-text b { font-size: 14px; }
+  .sum-text span { font-size: 12px; }
   .overview { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
   .step .txt { display: none; }
-  .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sum-next { grid-column: 1 / -1; }
   .fields { grid-template-columns: 1fr; }
   .v3d-tekst { grid-template-columns: 1fr; }
-  .schetsen, .maatvelden { grid-template-columns: 1fr; }
+  .maatvelden { grid-template-columns: 1fr; }
+  .schetsen { grid-template-columns: 1fr 1fr; }
 }
 
 /* ---------- Afdrukken / PDF ---------- */
 .print-sheet { display: none; }
 @media print {
-  @page { size: A4; margin: 14mm; }
-  html, body { background: #fff !important; height: auto; }
+  /* geen paginamarge: dan drukt de browser geen adres, datum of paginanummer af; de marge zit in .ps-blad */
+  @page { size: A4; margin: 0; }
+  html, body { background: #fff !important; height: auto; margin: 0; }
   .topbar, .layout, .overlay, .toast { display: none !important; }
-  .print-sheet { display: block; color: #000; font-size: 11pt; }
-  .ps-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid var(--accent); padding-bottom: 6pt; margin-bottom: 12pt; }
-  .ps-head h1 { font-size: 20pt; margin: 0; }
-  .ps-figs { display: flex; gap: 14pt; align-items: flex-end; justify-content: center; margin-bottom: 14pt; }
-  .ps-figs figure { margin: 0; text-align: center; }
-  .ps-figs { flex-wrap: wrap; break-inside: avoid; }
-  .ps-figs img { max-height: 55mm; max-width: 60mm; }
-  .ps-figs img.ps-ob { max-height: 55mm; }
-  .ps-schets svg { height: 60mm; width: auto; }
-  .ps-schets .vorm { stroke: #000; stroke-width: .8; }
-  .ps-schets .ml line { stroke: #444; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-sheet { display: block; color: #1d1b19; font-size: 10pt; line-height: 1.35; }
+  .ps-blad {
+    box-sizing: border-box; width: 210mm; min-height: 296mm; padding: 13mm 14mm 10mm;
+    display: flex; flex-direction: column; break-after: page; page-break-after: always;
+  }
+  .ps-blad:last-child { break-after: auto; page-break-after: auto; }
+  .ps-kop { display: flex; justify-content: space-between; align-items: flex-end; gap: 10mm; border-bottom: 2px solid var(--accent); padding-bottom: 3mm; margin-bottom: 5mm; }
+  .ps-kop h1 { font-size: 19pt; margin: 0; line-height: 1.1; }
+  .ps-kop p { margin: 1.5mm 0 0; color: #555; font-size: 10.5pt; }
+  .ps-datum { color: #555; white-space: nowrap; }
+  .ps-fotos { display: grid; gap: 3mm; }
+  .ps-fotos.twee { grid-template-columns: 1.55fr 1fr; }
+  .ps-fotos figure { margin: 0; }
+  .ps-fotos img { display: block; width: 100%; height: 72mm; object-fit: cover; border-radius: 2.5mm; }
+  .ps-noot { margin: 1.5mm 0 4mm; font-size: 8.5pt; color: #666; }
+  .ps-twee { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-bottom: 2mm; }
+  .ps-table { width: 100%; border-collapse: collapse; break-inside: avoid; }
+  .ps-table caption { text-align: left; font-weight: 700; font-size: 11pt; padding-bottom: 1.5mm; }
+  .ps-table th, .ps-table td { text-align: left; padding: 1.6mm 1.5mm; border-bottom: 0.3mm solid #ddd; vertical-align: top; }
+  .ps-table th { width: 40%; color: #555; font-weight: 600; }
+  .ps-sub { color: #777; font-size: 8.5pt; white-space: nowrap; }
+  .ps-staal { display: inline-block; width: 7mm; height: 4.5mm; margin-right: 1.5mm; vertical-align: -1mm; border-radius: 1mm; background-size: cover; background-position: center; box-shadow: inset 0 0 0 0.2mm rgba(0,0,0,.25); }
+  .ps-block { break-inside: avoid; }
+  .ps-block h2 { font-size: 11pt; margin: 3.5mm 0 1.5mm; }
+  .ps-block .pre { white-space: pre-wrap; border: 0.3mm solid #ccc; border-radius: 1.5mm; padding: 2.5mm 3mm; min-height: 14mm; }
+  .ps-akkoord { display: grid; grid-template-columns: 1fr 0.7fr 1.3fr; gap: 6mm; margin-top: 7mm; break-inside: avoid; }
+  .ps-akkoord div { height: 14mm; border-bottom: 0.3mm solid #555; display: flex; align-items: flex-end; }
+  .ps-akkoord span { transform: translateY(5mm); font-size: 8.5pt; color: #555; }
+  .ps-voet { margin-top: auto; padding-top: 8mm; display: flex; justify-content: space-between; font-size: 8pt; color: #888; }
+  /* werktekening */
+  .ps-tekeningen { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 8mm; align-items: start; }
+  .ps-schets { margin: 0; text-align: center; break-inside: avoid; }
+  .ps-schets svg { width: 100%; height: 66mm; }
+  .ps-schets figcaption { font-weight: 700; margin-top: 1mm; }
+  .ps-schets .vorm { stroke: #222; stroke-width: .8; }
+  .ps-schets .ml line { stroke: #333; }
   .ps-schets .ml text { font: 600 12px sans-serif; fill: #000; }
   .ps-schets .label { font: 500 10px sans-serif; fill: #555; }
   .ps-schets .grafmaat { fill: none; stroke: #888; stroke-dasharray: 5 4; }
   .ps-schets .grind { fill: #eee; }
   .ps-schets .maaiveld { stroke: #888; stroke-width: 1.5; }
-  .ps-3d { margin: 0 0 10pt; text-align: center; break-inside: avoid; }
-  .ps-3d img { width: 100%; max-height: 100mm; object-fit: cover; border-radius: 4pt; }
-  .ps-3d figcaption { font-size: 9pt; color: #666; margin-top: 3pt; }
-  .ps-table, .ps-block { break-inside: avoid; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .ps-figs figcaption { font-weight: 700; margin-top: 4pt; }
-  .ps-table { width: 100%; border-collapse: collapse; margin-bottom: 12pt; }
-  .ps-table th, .ps-table td { text-align: left; padding: 5pt 6pt; border-bottom: 1px solid #ddd; vertical-align: top; }
-  .ps-table th { width: 38%; color: #555; font-weight: 600; }
-  .ps-block h2 { font-size: 12pt; margin: 10pt 0 4pt; }
-  .ps-block .pre { white-space: pre-wrap; border: 1px solid #ddd; border-radius: 4pt; padding: 8pt; min-height: 18mm; }
-  .ps-foot { margin-top: 16pt; color: #777; font-size: 9pt; }
+  .ps-matenblok { display: flex; flex-direction: column; gap: 2mm; }
+  .ps-maten th { width: 30%; }
+  .ps-folder { display: flex; gap: 6mm; justify-content: center; align-items: flex-end; margin-top: 3mm; }
+  .ps-folder figure { margin: 0; text-align: center; font-size: 8.5pt; color: #555; }
+  .ps-folder img { max-height: 34mm; max-width: 50mm; }
+  .ps-folder img.ps-ob { max-height: 40mm; }
 }

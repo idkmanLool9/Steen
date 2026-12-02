@@ -154,7 +154,10 @@ async function main() {
   assert.ok((await page.textContent("#print-sheet")).includes("Jan de Vries"));
   assert.ok((await page.textContent("#print-sheet")).includes("Indian Black"));
   assert.ok((await page.textContent("#print-sheet")).includes("200 × 200 cm"), "grafmaat op de afdruk");
-  assert.strictEqual(await page.locator("#print-sheet .ps-3d img").count(), 1, "3D-foto op de afdruk");
+  assert.strictEqual(await page.locator("#print-sheet .ps-blad").count(), 2, "twee bladen: ontwerp en werktekening");
+  assert.strictEqual(await page.locator("#print-sheet .ps-fotos img").count(), 2, "3D-foto's op de afdruk (schuin en voorkant)");
+  assert.strictEqual(await page.locator("#print-sheet .ps-schets svg").count(), 3, "voor-, zij- en bovenaanzicht");
+  assert.ok((await page.textContent("#print-sheet")).includes("Blad 2 van 2"));
   await page.emulateMedia({ media: "screen" });
 
   // bewaard na herladen
@@ -165,6 +168,23 @@ async function main() {
   assert.strictEqual(await page.inputValue('[data-maat="plaatHoogte"]'), String(plaatH + 10), "eigen maat bewaard");
   await page.click("[data-act=maten-standaard]");
   assert.strictEqual(await page.inputValue('[data-maat="plaatHoogte"]'), String(plaatH));
+
+  // grafmaat kiezen via het kaartje in de keuzebalk
+  assert.match(await page.textContent("#summary .sum-graf"), /Dubbel graf.*200 × 200 cm/s);
+  await page.click("#summary .sum-graf");
+  await page.waitForSelector(".dlg-graf");
+  await page.click('.dlg-graf [data-graf="anders"]');
+  await page.fill('#dialog [data-maat="graflengte"]', "250");
+  assert.match(await page.textContent("#summary .sum-graf"), /Andere maat.*250 × 200 cm/s);
+  await shot(page, "6c-grafmaat");
+  await page.click(".dlg-graf [data-act=dlg-sluit]");
+  assert.ok(await page.locator("#dialog").isHidden());
+  assert.strictEqual(await page.inputValue('#maatvelden [data-maat="graflengte"]'), "250");
+  assert.strictEqual(await page.inputValue("#f-graf"), "anders");
+  await page.click("#summary .sum-graf");
+  await page.click('.dlg-graf [data-graf="dubbel"]');
+  await page.click(".dlg-graf [data-act=dlg-sluit]");
+  assert.strictEqual(await page.inputValue('#maatvelden [data-maat="graflengte"]'), "200");
 
   // nieuw ontwerp; oud staat in de lijst en is weer te openen
   await page.click("#btn-nieuw");
@@ -193,7 +213,7 @@ async function main() {
     const keys = await caches.keys();
     if (!keys.length) return false;
     const c = await caches.open(keys[0]);
-    return (await c.keys()).length >= 235;
+    return (await c.keys()).length >= 236;
   }, null, { timeout: 30000 });
   await ctx.setOffline(true);
   await page.reload();

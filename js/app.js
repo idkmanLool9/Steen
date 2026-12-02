@@ -300,8 +300,46 @@
       <text x="${X(0)}" y="${Z(L) + 18}" text-anchor="middle" class="label">voeteneind</text></svg>`;
   }
 
+  /* Zijaanzicht (van rechts): hoofdeinde links, voeteneind rechts. */
+  function schetsZij() {
+    const { w } = maten();
+    const pv = plaatVorm(), ob = onderbouwVorm();
+    const lp = steenVoor("letterplaat");
+    const kLp = SteenTextuur.gemiddeld(kleurVan(lp));
+    const kOb = SteenTextuur.gemiddeld(kleurVan(steenVoor("onderbouw") || lp));
+    const W = 360, H = 300, marge = 54;
+    const lang = ob ? w.graflengte : Math.max(w.sokkelDiepte, 30);
+    const hoog = Math.max(w.totaal, w.onderbouwHoogte, 10);
+    const s = Math.min((W - 2 * marge) / lang, (H - 2 * marge) / hoog);
+    const ox = (W - lang * s) / 2, oy = H - marge + 6;
+    const Z = (z) => ox + z * s, Y = (y) => oy - y * s;
+    const blok = (z0, z1, h0, h1, kleur) => `<rect x="${Z(z0)}" y="${Y(h1)}" width="${(z1 - z0) * s}" height="${Math.max(1, (h1 - h0) * s)}" fill="${kleur}" class="vorm"/>`;
+    let inhoud = "", maatl = "";
+    // links: sokkelhoogte (binnen) en totale hoogte (buiten); rechts: onderbouw; boven: dikte; onder: diepte en lengte
+    if (ob) {
+      inhoud += blok(w.sokkelDiepte, w.graflengte, 0, w.onderbouwHoogte, kOb);
+      maatl += maatlijn(Z(w.graflengte) + 14, Y(0), Z(w.graflengte) + 14, Y(w.onderbouwHoogte), w.onderbouwHoogte, "rechts");
+      maatl += maatlijn(Z(0), Y(0) + 34, Z(w.graflengte), Y(0) + 34, w.graflengte, "onder");
+    }
+    inhoud += blok(0, w.sokkelDiepte, 0, w.sokkelHoogte, ob ? kOb : kLp);
+    maatl += maatlijn(Z(0) - 14, Y(0), Z(0) - 14, Y(w.sokkelHoogte), w.sokkelHoogte, "links");
+    if (pv) {
+      const z0 = w.sokkelDiepte / 2 - w.plaatDikte / 2;
+      inhoud += blok(z0, z0 + w.plaatDikte, w.sokkelHoogte, w.totaal, kLp);
+      const top = Y(w.totaal);
+      maatl += maatlijn(Z(z0), top - 14, Z(z0 + w.plaatDikte), top - 14, w.plaatDikte, "boven");
+      maatl += maatlijn(Z(0) - 34, Y(0), Z(0) - 34, top, w.totaal, "links");
+    }
+    maatl += maatlijn(Z(0), Y(0) + 14, Z(w.sokkelDiepte), Y(0) + 14, w.sokkelDiepte, "onder");
+    return `<svg class="schets-svg" viewBox="0 0 ${W} ${H + (ob ? 30 : 8)}" role="img" aria-label="Zijaanzicht met maten">
+      <line x1="10" x2="${W - 10}" y1="${Y(0)}" y2="${Y(0)}" class="maaiveld"/>
+      ${inhoud}${maatl}
+      ${ob ? `<text x="${Z(0)}" y="${Y(0) + 64}" class="label">hoofdeinde</text>
+      <text x="${Z(w.graflengte)}" y="${Y(0) + 64}" text-anchor="end" class="label">voeteneind</text>` : ""}</svg>`;
+  }
+
   /* ---------- 3D-voorbeeld ---------- */
-  let v3d = null, v3dLaden = null, laatsteFoto = null;
+  let v3d = null, v3dLaden = null, laatsteFoto = null, laatsteVoor = null;
   function toon3d() {
     const plek = $("#v3d-plek");
     if (!plek) return;
@@ -336,7 +374,8 @@
     clearTimeout(v3dTimer);
     const doe = () => {
       if (v3d && $("#v3d-plek")) v3d.zet(spec3d());
-      const sv = $("#schets-voor"), sb = $("#schets-boven");
+      const sv = $("#schets-voor"), sb = $("#schets-boven"), sz = $("#schets-zij");
+      if (sz) sz.innerHTML = schetsZij();
       if (sv) sv.innerHTML = schetsVoor();
       if (sb) sb.innerHTML = schetsBoven();
     };
@@ -346,7 +385,9 @@
   function foto3d() {
     if (v3d && v3d.el.isConnected) {
       try {
-        laatsteFoto = v3d.foto();
+        // verhoudingen zoals op het afdrukvel (groot 3 : 2, voorkant vierkant)
+        laatsteFoto = v3d.foto(null, 1500, 1000);
+        laatsteVoor = plaatVorm() ? v3d.foto("voor", 1000, 1000) : null;
       } catch (e) {
         /* geen foto, dan alleen de schets */
       }
@@ -588,6 +629,7 @@
           <div class="maten">
             <div class="schetsen">
               <figure><div id="schets-voor">${schetsVoor()}</div><figcaption>Vooraanzicht</figcaption></figure>
+              <figure><div id="schets-zij">${schetsZij()}</div><figcaption>Zijaanzicht</figcaption></figure>
               <figure><div id="schets-boven">${schetsBoven()}</div><figcaption>Bovenaanzicht (grafmaat)</figcaption></figure>
             </div>
             <div class="maatvelden" id="maatvelden">${maatVelden()}</div>
@@ -647,7 +689,7 @@
           <select id="f-graf" data-veld="graf">
             <option value="enkel" ${g.graf === "enkel" ? "selected" : ""}>Enkel graf</option>
             <option value="dubbel" ${g.graf === "dubbel" ? "selected" : ""}>Dubbel graf</option>
-            <option value="anders" ${g.graf === "anders" ? "selected" : ""}>Anders</option>
+            <option value="anders" ${g.graf === "anders" ? "selected" : ""}>Andere maat</option>
           </select></label>
         ${veld("graflengte", lab.graflengte)}${veld("grafbreedte", lab.grafbreedte)}
       </fieldset>
@@ -688,6 +730,7 @@
       ${item("letterplaat", m && m.img, m ? `<b>Model ${esc(modelLabel(m))}</b>` : `<b class="todo">Nog kiezen</b>`, m ? esc(serieById.get(m.serie).omschrijving) : "")}
       ${item("onderbouw", o && o.img, ontwerp.onderbouw === "geen" ? "<b>Geen</b>" : o ? `<b>Nummer ${esc(o.id)}</b>` : `<b class="todo">Nog kiezen</b>`, "")}
       ${item("steen", null, steenTekst ? `<b>${steenTekst}</b>` : `<b class="todo">Nog kiezen</b>`, lp ? esc(lp.land) + (heeftOnderbouw() && ob && ob.id !== lp.id ? " / " + esc(ob.land) : "") : "")}
+      ${grafItem()}
       ${volgende
         ? `<button class="btn primary block sum-next" data-goto="${volgende}">Verder: ${STAP_NAAM[volgende]} →</button>`
         : `<button class="btn primary block sum-next" data-act="print">Afdrukken / PDF</button>`}
@@ -701,44 +744,160 @@
     }
   }
 
-  /* Afdrukvel (wordt alleen bij afdrukken getoond) */
+  /* Grafmaat: kaartje in de keuzebalk en het venster om hem te kiezen */
+  const GRAF_NAAM = { enkel: "Enkel graf", dubbel: "Dubbel graf", anders: "Andere maat" };
+  function grafIcoon(L, B, px = 84) {
+    // bovenaanzicht van het graf op schaal, hoofdeinde boven
+    const s = (px - 14) / Math.max(L, B, 1);
+    const w = B * s, h = L * s, x = (px - w) / 2, y = (px - h) / 2;
+    return `<svg class="graf-icoon" viewBox="0 0 ${px} ${px}" width="${px}" height="${px}" aria-hidden="true">
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" class="gi-graf"/>
+      <rect x="${x + w * 0.08}" y="${y + 2}" width="${w * 0.84}" height="${Math.max(3, h * 0.08)}" rx="1" class="gi-steen"/></svg>`;
+  }
+  function grafItem() {
+    const { w } = maten();
+    return `
+      <button class="sum-item sum-graf" data-act="grafmaat">
+        <span class="sum-thumb">${grafIcoon(w.graflengte, w.grafbreedte)}</span>
+        <span class="sum-text"><small>Grafmaat</small><b>${GRAF_NAAM[ontwerp.gegevens.graf] || GRAF_NAAM.enkel}</b><span>${w.graflengte} × ${w.grafbreedte} cm</span></span>
+      </button>`;
+  }
+  function openGrafmaat() {
+    const { w, auto, eigen } = maten();
+    const g = ontwerp.gegevens.graf || "enkel";
+    const optie = (k) => {
+      const [L, B] = GRAFMAAT[k];
+      return `<button class="graf-optie ${g === k ? "gekozen" : ""}" data-graf="${k}" aria-pressed="${g === k}">
+        ${grafIcoon(k === "anders" ? w.graflengte : L, k === "anders" ? w.grafbreedte : B, 72)}
+        <b>${GRAF_NAAM[k]}</b><span>${k === "anders" ? "zelf invullen" : L + " × " + B + " cm"}</span></button>`;
+    };
+    const veld = (k, label) => {
+      const aangepast = eigen[k] != null && eigen[k] !== "" && +eigen[k] > 0 && +eigen[k] !== auto[k];
+      return `<label class="maat ${aangepast ? "eigen" : ""}"><span>${label} (cm)</span>
+        <input type="number" inputmode="decimal" min="1" max="1000" step="1" data-maat="${k}" value="${w[k]}">
+        <small>${aangepast ? `standaard ${auto[k]}` : ""}</small></label>`;
+    };
+    const dlg = $("#dialog");
+    dlg.innerHTML = `
+      <div class="dlg dlg-graf" role="dialog" aria-modal="true" aria-label="Grafmaat">
+        <header><h2>Grafmaat</h2><button class="btn primary" data-act="dlg-sluit">Klaar</button></header>
+        <div class="graf-opties">${optie("enkel")}${optie("dubbel")}${optie("anders")}</div>
+        <div class="graf-velden">${veld("graflengte", "Lengte")}${veld("grafbreedte", "Breedte")}</div>
+        <p class="privacy">Letterplaat, sokkel en onderbouw passen zich aan de grafmaat aan. Vraag de precieze maat zo nodig op bij de begraafplaats.</p>
+      </div>`;
+    dlg.hidden = false;
+  }
+  function kiesGraf(k) {
+    const { w } = maten(); // maat van vóór de keuze
+    ontwerp.gegevens.graf = k;
+    if (k === "anders") {
+      // de huidige maat blijft staan als eigen maat; die vul je daarna in
+      ontwerp.maten.graflengte = w.graflengte;
+      ontwerp.maten.grafbreedte = w.grafbreedte;
+    } else {
+      delete ontwerp.maten.graflengte;
+      delete ontwerp.maten.grafbreedte;
+    }
+    bewaar();
+    openGrafmaat();
+    grafVeranderd();
+    if (k === "anders") {
+      const inp = $('#dialog [data-maat="graflengte"]');
+      if (inp) inp.select();
+    }
+  }
+  // alles wat van de grafmaat afhangt opnieuw tekenen
+  function grafVeranderd() {
+    renderSummary();
+    const mv = $("#maatvelden");
+    if (mv) mv.innerHTML = maatVelden();
+    ververs3d(true);
+    renderPrint();
+  }
+
+  /* Afdrukvel (wordt alleen bij afdrukken getoond): blad 1 het ontwerp, blad 2 de werktekening.
+   * Eigen bladen zonder paginamarge: dan zet de browser er geen adres, datum of paginanummer bij. */
   function renderPrint() {
     const m = ontwerp.model && modelById.get(ontwerp.model);
     const o = heeftOnderbouw() && baseById.get(ontwerp.onderbouw);
     const lp = steenVoor("letterplaat"), ob = steenVoor("onderbouw");
+    const tweeStenen = heeftOnderbouw() && ob && lp && ob.id !== lp.id;
     const g = ontwerp.gegevens;
     const { w } = maten();
-    const rij = (k, v) => (v ? `<tr><th>${k}</th><td>${esc(v)}</td></tr>` : "");
-    const grafTekst = { enkel: "Enkel graf", dubbel: "Dubbel graf", anders: "Anders" }[g.graf] || "";
     const x = " × ";
-    $("#print-sheet").innerHTML = `
-      <div class="ps-head"><h1>Ontwerp grafmonument</h1><div>${esc(datum(ontwerp.gewijzigd || ontwerp.aangemaakt))}</div></div>
-      ${laatsteFoto && (m || o) ? `<figure class="ps-3d"><img src="${laatsteFoto}" alt=""><figcaption>Voorbeeld in kleur (indicatie; echte steen verschilt per blok)</figcaption></figure>` : ""}
-      <div class="ps-figs">
-        <figure class="ps-schets">${schetsVoor()}<figcaption>Vooraanzicht</figcaption></figure>
-        <figure class="ps-schets">${schetsBoven()}<figcaption>Bovenaanzicht</figcaption></figure>
-        ${m ? `<figure><img src="${m.img}" alt=""><figcaption>Letterplaat ${esc(modelLabel(m))}</figcaption></figure>` : ""}
-        ${o ? `<figure><img src="${o.img}" alt="" class="ps-ob"><figcaption>Onderbouw ${esc(o.id)}</figcaption></figure>` : ""}
-      </div>
-      <table class="ps-table">
-        ${rij("Naam overledene", g.overledene)}
-        ${rij("Contactpersoon", g.klant)}
-        ${rij("Telefoon", g.telefoon)}
-        ${rij("E-mail", g.email)}
-        ${rij("Begraafplaats / grafnummer", g.begraafplaats)}
-        ${rij("Graf", grafTekst + " · grafmaat " + w.graflengte + x + w.grafbreedte + " cm (lengte × breedte)")}
-        ${rij("Letterplaat", m ? "Model " + modelLabel(m) + " (" + serieById.get(m.serie).omschrijving.toLowerCase() + ") · " + w.plaatBreedte + x + w.plaatHoogte + x + w.plaatDikte + " cm (breedte × hoogte × dikte)" : "")}
-        ${rij("Steen letterplaat", lp ? lp.naam + " — " + lp.land : "")}
-        ${rij("Sokkel", w.sokkelBreedte + x + w.sokkelDiepte + x + w.sokkelHoogte + " cm (breedte × diepte × hoogte)")}
-        ${rij("Onderbouw", ontwerp.onderbouw === "geen" ? "Geen" : o ? "Nummer " + o.id + " · hoogte " + w.onderbouwHoogte + " cm" : "")}
-        ${rij("Steen onderbouw", heeftOnderbouw() && ob ? ob.naam + " — " + ob.land : "")}
-        ${rij("Totale hoogte", m ? w.totaal + " cm boven de grond" : "")}
-        ${rij("Letters", LETTERKLEUR_NAAM[ontwerp.letters.kleur] + " · " + LETTERTYPE_NAAM[ontwerp.letters.type].toLowerCase())}
-        ${rij("Opmerking bij de maten", g.maten)}
-      </table>
-      <div class="ps-block"><h2>Tekst op de steen</h2><div class="pre">${esc(g.tekst)}</div></div>
-      <div class="ps-block"><h2>Prijs en afspraken</h2><div class="pre">${esc(g.afspraken)}</div></div>
-      <div class="ps-foot">Modelnummers volgens de natuursteenfolder. Maten in centimeters; definitieve maten na opmeten.</div>`;
+    const rij = (k, v) => (v ? `<tr><th>${k}</th><td>${v}</td></tr>` : "");
+    const staal = (st) => (st ? `<span class="ps-staal" style="background-image:url(${SteenTextuur.staal(kleurVan(st))})"></span>` : "");
+    const grafTekst = (GRAF_NAAM[g.graf] || GRAF_NAAM.enkel) + " · " + w.graflengte + x + w.grafbreedte + " cm";
+    const dag = esc(datum(ontwerp.gewijzigd || ontwerp.aangemaakt));
+    const kop = (titel, onder) => `
+      <header class="ps-kop"><div><h1>${titel}</h1>${onder ? `<p>${onder}</p>` : ""}</div><div class="ps-datum">${dag}</div></header>`;
+    const voet = (nr) => `<footer class="ps-voet"><span>${g.overledene ? esc(g.overledene) + " · " : ""}Ontwerp grafmonument</span><span>Blad ${nr} van 2</span></footer>`;
+    const onderdelen = [m ? "Model " + esc(modelLabel(m)) : null, ontwerp.onderbouw === "geen" ? "geen onderbouw" : o ? "onderbouw " + esc(o.id) : null, esc(grafTekst)].filter(Boolean).join(" · ");
+    const fotos = laatsteFoto && (m || o)
+      ? `<div class="ps-fotos ${laatsteVoor ? "twee" : ""}">
+          <figure><img src="${laatsteFoto}" alt=""></figure>
+          ${laatsteVoor ? `<figure><img src="${laatsteVoor}" alt=""></figure>` : ""}
+        </div>
+        <p class="ps-noot">Voorbeeld in kleur. Natuursteen verschilt per blok: kleur en tekening zijn een indicatie.</p>`
+      : "";
+    const blad1 = `
+      <section class="ps-blad">
+        ${kop("Ontwerp grafmonument", g.overledene ? "Voor " + esc(g.overledene) : "")}
+        ${fotos}
+        <div class="ps-twee">
+          <table class="ps-table">
+            <caption>Gegevens</caption>
+            ${rij("Naam overledene", esc(g.overledene))}
+            ${rij("Contactpersoon", esc(g.klant))}
+            ${rij("Telefoon", esc(g.telefoon))}
+            ${rij("E-mail", esc(g.email))}
+            ${rij("Begraafplaats / grafnummer", esc(g.begraafplaats))}
+            ${rij("Grafmaat", esc(grafTekst))}
+          </table>
+          <table class="ps-table">
+            <caption>Keuze</caption>
+            ${rij("Letterplaat", m ? "Model " + esc(modelLabel(m)) + ` <span class="ps-sub">${esc(serieById.get(m.serie).omschrijving.toLowerCase())}</span>` : "")}
+            ${rij(tweeStenen ? "Steen letterplaat" : "Steen", lp ? staal(lp) + esc(lp.naam) + ` <span class="ps-sub">${esc(lp.land)}</span>` : "")}
+            ${rij("Onderbouw", ontwerp.onderbouw === "geen" ? "Geen" : o ? "Nummer " + esc(o.id) : "")}
+            ${rij("Steen onderbouw", tweeStenen ? staal(ob) + esc(ob.naam) + ` <span class="ps-sub">${esc(ob.land)}</span>` : "")}
+            ${rij("Letters", esc(LETTERKLEUR_NAAM[ontwerp.letters.kleur] + " · " + LETTERTYPE_NAAM[ontwerp.letters.type].toLowerCase()))}
+            ${rij("Totale hoogte", m ? w.totaal + " cm boven de grond" : "")}
+          </table>
+        </div>
+        <div class="ps-block"><h2>Tekst op de steen</h2><div class="pre">${esc(g.tekst)}</div></div>
+        <div class="ps-block"><h2>Prijs en afspraken</h2><div class="pre">${esc(g.afspraken)}</div></div>
+        <div class="ps-akkoord">
+          <div><span>Naam</span></div><div><span>Datum</span></div><div><span>Handtekening voor akkoord</span></div>
+        </div>
+        ${voet(1)}
+      </section>`;
+    const blad2 = `
+      <section class="ps-blad">
+        ${kop("Werktekening", onderdelen)}
+        <div class="ps-tekeningen">
+          <figure class="ps-schets">${schetsVoor()}<figcaption>Vooraanzicht</figcaption></figure>
+          <figure class="ps-schets">${schetsZij()}<figcaption>Zijaanzicht</figcaption></figure>
+          <figure class="ps-schets">${schetsBoven()}<figcaption>Bovenaanzicht</figcaption></figure>
+          <div class="ps-matenblok">
+            <table class="ps-table ps-maten">
+              <caption>Maten in cm</caption>
+              ${rij("Grafmaat", w.graflengte + x + w.grafbreedte + ` <span class="ps-sub">lengte × breedte</span>`)}
+              ${rij("Letterplaat", m ? w.plaatBreedte + x + w.plaatHoogte + x + w.plaatDikte + ` <span class="ps-sub">breedte × hoogte × dikte</span>` : "")}
+              ${rij("Sokkel", w.sokkelBreedte + x + w.sokkelDiepte + x + w.sokkelHoogte + ` <span class="ps-sub">breedte × diepte × hoogte</span>`)}
+              ${rij("Onderbouw", o ? w.graflengte + x + w.grafbreedte + x + w.onderbouwHoogte + ` <span class="ps-sub">lengte × breedte × hoogte</span>` : "")}
+              ${rij("Totale hoogte", m ? w.totaal + ` <span class="ps-sub">boven de grond</span>` : "")}
+            </table>
+            ${g.maten ? `<div class="ps-block"><h2>Opmerking bij de maten</h2><div class="pre">${esc(g.maten)}</div></div>` : ""}
+            <div class="ps-folder">
+              ${m ? `<figure><img src="${m.img}" alt=""><figcaption>Letterplaat ${esc(modelLabel(m))}</figcaption></figure>` : ""}
+              ${o ? `<figure><img src="${o.img}" alt="" class="ps-ob"><figcaption>Onderbouw ${esc(o.id)}</figcaption></figure>` : ""}
+            </div>
+          </div>
+        </div>
+        <p class="ps-noot">Niet op schaal. Standaardmaten volgen uit de tekening in de natuursteenfolder en de grafmaat; de definitieve maten na opmeten op de begraafplaats.</p>
+        ${voet(2)}
+      </section>`;
+    $("#print-sheet").innerHTML = blad1 + blad2;
   }
 
   /* ---------- Groot bekijken ---------- */
@@ -883,7 +1042,7 @@
   }
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-act],[data-goto],[data-step],[data-serie],[data-land],[data-doel],[data-kijk]");
+    const t = e.target.closest("[data-act],[data-goto],[data-step],[data-serie],[data-land],[data-doel],[data-kijk],[data-graf]");
     if (!t) {
       if (e.target.id === "lightbox") { ui.lightbox = null; renderLightbox(); }
       if (e.target.id === "dialog") sluitDialog();
@@ -893,6 +1052,7 @@
       if (v3d) v3d.kijk(t.dataset.kijk);
       return;
     }
+    if (t.dataset.graf) return kiesGraf(t.dataset.graf);
     if (t.dataset.step) return gaNaar(t.dataset.step);
     if (t.dataset.goto) {
       sluitDialog();
@@ -980,15 +1140,16 @@
       case "maten-standaard":
         ontwerp.maten = {};
         bewaar();
-        $("#maatvelden").innerHTML = maatVelden();
-        ververs3d(true);
-        renderPrint();
+        grafVeranderd();
         break;
       case "nieuw":
         nieuw();
         break;
       case "dlg-sluit":
         sluitDialog();
+        break;
+      case "grafmaat":
+        openGrafmaat();
         break;
       case "ontwerp-open": {
         const oid = t.closest("li").dataset.id;
@@ -1055,6 +1216,12 @@
       });
       const tot = $(".totaal b");
       if (tot) tot.textContent = w.totaal + " cm";
+      if (k === "graflengte" || k === "grafbreedte") {
+        const kaart = $("#summary .sum-graf");
+        if (kaart) kaart.outerHTML = grafItem();
+        const a = $('#dialog .graf-optie[data-graf="anders"] svg');
+        if (a) a.outerHTML = grafIcoon(w.graflengte, w.grafbreedte, 72);
+      }
       clearTimeout(veldTimer);
       veldTimer = setTimeout(() => {
         bewaar();
@@ -1086,9 +1253,7 @@
       ontwerp.gegevens.graf = t.value;
       // grafmaat volgt de soort graf, tenzij met de hand ingevuld
       bewaar();
-      $("#maatvelden").innerHTML = maatVelden();
-      ververs3d(true);
-      renderPrint();
+      grafVeranderd();
     } else if (t.dataset.letter) {
       ontwerp.letters[t.dataset.letter] = t.value;
       bewaar();
@@ -1145,5 +1310,5 @@
   }
 
   // Voor tests en foutzoeken
-  self.__grafmonument = { get ontwerp() { return ontwerp; }, get ontwerpen() { return ontwerpen; } };
+  self.__grafmonument = { get ontwerp() { return ontwerp; }, get ontwerpen() { return ontwerpen; }, get voorbeeld() { return v3d; } };
 })();

@@ -11,20 +11,33 @@ Een app voor de iPad. Samen met de familie kies je in vier stappen een grafmonum
 
 Bovenaan het overzicht staat het gekozen graf in 3D, in de kleur van de gekozen steen(en): letterplaat, sokkel, onderbouw en grind. Met één vinger draai je het rond, met twee zoom je in of uit. De knoppen **Schuin**, **Voorkant** en **Bovenaf** zetten het in een vast standpunt.
 
-De tekst die je intypt staat meteen op de steen. Je kiest de **kleur van de letters** (goud, zilver, wit, zwart, brons of gezandstraald) en het **lettertype** (klassiek, modern of sierlijk).
+Het graf staat in een lichte fotostudio, zoals de voorbeelden in de folder. De steen is gepolijst: een spiegelglad oppervlak over de korrel, met licht afgeschuinde randen. Letters zijn ingehakt (je ziet licht en schaduw in de groef), en gezandstraalde delen uit de tekening zijn mat.
+
+De tekst die je intypt staat meteen op de steen. Je kiest de **kleur van de letters** (goud, zilver, wit, zwart, brons of gezandstraald) en het **lettertype** (klassiek, modern of sierlijk). Goud, zilver en brons glanzen als metaal.
 
 De kleur en tekening van de stenen zijn een **indicatie**. Ze zijn gemeten op foto's van leveranciers en daarna door de app zelf getekend. Echte natuursteen verschilt per blok, dus laat de familie altijd ook een staal of de folder zien. Bij een paar stenen is geen goede foto gevonden en is de kleur geschat: Blue Riff, Cosmo, Duke Black, Grafico, Indian Impala Light, Rosa Bella, Opal en Vulcano.
 
 ### Maten
 
-Onder het voorbeeld staan een vooraanzicht en een bovenaanzicht met maatlijnen, en de maten zelf:
+De **grafmaat** kies je rechts in de keuzebalk (het kaartje **Grafmaat**, onder Steensoort): enkel graf (200 × 100 cm), dubbel graf (200 × 200 cm) of een andere maat die je zelf invult. Dat kan bij elke stap.
 
-- **Graf**: enkel (200 × 100 cm), dubbel (200 × 200 cm) of anders. Lengte en breedte kun je aanpassen.
+Onder het voorbeeld staan een vooraanzicht, een zijaanzicht en een bovenaanzicht met maatlijnen, en de maten zelf:
+
+- **Graf**: soort graf, lengte en breedte (zelfde als het kaartje Grafmaat).
 - **Letterplaat**: breedte, hoogte en dikte. Standaard volgen ze uit de tekening in de folder en de breedte van het graf.
 - **Sokkel**: hoogte en diepte. De sokkel is zo breed als het graf.
 - **Onderbouw**: hoogte.
 
-Een maat die je zelf aanpast wordt rood gemarkeerd, met de standaardmaat eronder. Met **Standaardmaten terug** zet je alles terug. De totale hoogte boven de grond rekent mee. Alle maten, het voorbeeld in kleur en de tekeningen komen op de afdruk.
+Een maat die je zelf aanpast wordt rood gemarkeerd, met de standaardmaat eronder. Met **Standaardmaten terug** zet je alles terug. De totale hoogte boven de grond rekent mee.
+
+### Afdruk / PDF
+
+De afdruk heeft twee bladen:
+
+1. **Ontwerp**: het voorbeeld in kleur (schuin, zoals je het in beeld had, en recht van voren), de gegevens van de familie, de keuze met een staaltje van de steen, de tekst, prijs en afspraken, en een plek voor naam, datum en handtekening voor akkoord.
+2. **Werktekening**: voor-, zij- en bovenaanzicht met maten, een tabel met alle maten en de tekeningen uit de folder.
+
+Er staat geen webadres, datum of paginanummer van de browser op; de bladen hebben hun eigen voettekst ("Blad 1 van 2").
 
 Elk ontwerp wordt automatisch bewaard, **alleen op de iPad zelf**. Er gaat niets naar internet. Onder "Ontwerpen" open je eerdere ontwerpen weer of verwijder je ze. Als je in Safari de websitegegevens wist, ben je de ontwerpen kwijt.
 
@@ -85,3 +98,5 @@ python3 -I tools/steenkleuren.py fotomap --info info.json
 ```
 
 three.js (3D) zit gebundeld in `vendor/three.min.js` (MIT-licentie, zie `vendor/three-LICENSE.txt`). Opnieuw bundelen staat bovenin `tools/three-bundel.js`.
+
+Licht en spiegelingen in het 3D-voorbeeld komen uit `vendor/studio.hdr`: een foto van een fotostudio van Poly Haven (CC0, vrij te gebruiken; zie `vendor/studio-LICENSE.txt`).

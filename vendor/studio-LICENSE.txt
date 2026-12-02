@@ -1,0 +1,7 @@
+studio.hdr — "Studio Small 09" (1k, Radiance HDR) van Poly Haven, gemaakt door Sergej Majboroda.
+https://polyhaven.com/a/studio_small_09
+
+Licentie: CC0 1.0 (publiek domein). Vrij te gebruiken, ook zonder naamsvermelding.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Gebruikt als omgeving voor licht en spiegelingen in het 3D-voorbeeld (js/voorbeeld3d.js).

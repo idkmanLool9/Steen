@@ -124,6 +124,12 @@
     const warpX = fbm(r, Math.max(2, Math.round(n / 3)), 2), warpY = fbm(r, Math.max(2, Math.round(n / 3)), 2);
     const wolk = fbm(r, 3, 4);
     const golfA = fbm(r, 2, 5), golfB = fbm(r, 3, 4);
+    // grillige kristalranden (vervorming op de schaal van een kristal)
+    const warp2X = fbm(r, Math.max(4, Math.min(n, 128)), 2), warp2Y = fbm(r, Math.max(4, Math.min(n, 128)), 2);
+    // donkere mineralen liggen in groepjes bij elkaar, lichte ook
+    const klont = fbm(r, Math.max(2, Math.round(n / 5)), 3);
+    // kleurverloop binnen een kristal
+    const binnen = fbm(r, Math.max(8, Math.min(n * 3, 128)), 2);
     const out = new Uint8ClampedArray(px * px * 4);
     const tmp = {}, tmp2 = {};
     const opLum = pal.slice().sort((a, b) => lum(a.rgb) - lum(b.rgb));
@@ -133,6 +139,8 @@
     const RICHTING = [[1, 3], [2, 3], [1, 2], [3, 2], [0, 3], [1, 4]];
     const [ga, gb] = RICHTING[Math.floor(r() * RICHTING.length)];
     const gw = 1.2 + r() * 1.4;
+    // dwarsdoorsnede van de banden: onregelmatig, brede en smalle strepen door elkaar (naadloos per golf)
+    const prof1 = ruisVeld(r, 7), prof2 = ruisVeld(r, 19);
     // voor golf/gelaagd: drempels zo kiezen dat de aandelen kloppen
     let drempels = null;
     if (patroon === "golf" || patroon === "gelaagd") {
@@ -153,7 +161,8 @@
         return 0.5 + 0.5 * Math.sin(2 * Math.PI * (3 * v + 0.9 * golfA(u, v) + 0.3 * golfB(u, v)));
       }
       const wu = u + 0.25 * (golfB(u, v) - 0.5);
-      return 0.5 + 0.5 * Math.sin(2 * Math.PI * (gb * v + ga * wu + gw * golfA(u, v)));
+      const fase = gb * v + ga * wu + gw * golfA(u, v);
+      return 0.6 * prof1(fase * 7, 3.5) + 0.4 * prof2(fase * 19, 9.5);
     }
     function band(t) {
       for (let i = 0; i < drempels.length; i++) {
@@ -167,6 +176,31 @@
         }
       }
       return licht;
+    }
+    // kristalkleur: toeval per kristal + klontering; drempels zo dat de aandelen blijven kloppen
+    const KLONT = patroon === "labradoriet" ? 0.25 : 0.4;
+    let kDrempels = null;
+    if (patroon === "korrel" || patroon === "ader" || patroon === "labradoriet" || patroon === "golf") {
+      const monster = [];
+      for (let i = 0; i < 4000; i++) monster.push(r() * (1 - KLONT) + klont(r(), r()) * KLONT);
+      monster.sort((a, b) => a - b);
+      let acc = 0;
+      kDrempels = opLum.map((x) => {
+        acc += x.a;
+        return monster[Math.min(monster.length - 1, Math.floor(acc * monster.length))];
+      });
+    }
+    function kristalKleur(cel, u, v) {
+      const t = cel.w * (1 - KLONT) + klont(u, v) * KLONT;
+      let i = 0;
+      while (i < kDrempels.length - 1 && t > kDrempels[i]) i++;
+      const c = opLum[i].rgb;
+      // geen twee kristallen precies gelijk: helderheid en verzadiging wijken iets af
+      const w3 = (cel.w * 7.31 + cel.w2 * 3.77) % 1;
+      const grijs = lum(c);
+      const sat = 1 + (w3 - 0.5) * 0.55;
+      const hel = 1 + (cel.w2 - 0.5) * 0.16;
+      return [(grijs + (c[0] - grijs) * sat) * hel, (grijs + (c[1] - grijs) * sat) * hel, (grijs + (c[2] - grijs) * sat) * hel];
     }
     // aders: richting met hele getallen, zodat de tegel naadloos blijft
     const ak = 1 + Math.floor(r() * 2), al = 1 + Math.floor(r() * 2);
@@ -186,28 +220,35 @@
         } else if (patroon === "golf" || patroon === "gelaagd") {
           const t = golfWaarde(u, v);
           c = band(t);
-          const f = fijn(u, v, tmp2);
-          const k = kiesKleur(pal, f.w);
-          const meng = patroon === "golf" ? 0.38 : 0.12;
-          c = [c[0] + (k[0] - c[0]) * meng, c[1] + (k[1] - c[1]) * meng, c[2] + (k[2] - c[2]) * meng];
-          c = c.map((q) => q * (1 + (f.w2 - 0.5) * 0.08 + cloud * 0.5));
+          if (patroon === "golf") {
+            // gevlamde steen is ook korrelig: kristallen door de banden heen
+            const du = (warp2X(u, v) - 0.5) * 0.9 / n, dv = (warp2Y(u, v) - 0.5) * 0.9 / n;
+            const f = fijn(u + du, v + dv, tmp2);
+            const k = kristalKleur(f, u, v);
+            c = [c[0] + (k[0] - c[0]) * 0.45, c[1] + (k[1] - c[1]) * 0.45, c[2] + (k[2] - c[2]) * 0.45];
+            c = c.map((q) => q * (1 + (binnen(u, v) - 0.5) * 0.1 + cloud * 0.5));
+          } else {
+            const f = fijn(u, v, tmp2);
+            const k = kiesKleur(pal, f.w);
+            c = [c[0] + (k[0] - c[0]) * 0.12, c[1] + (k[1] - c[1]) * 0.12, c[2] + (k[2] - c[2]) * 0.12];
+            c = c.map((q) => q * (1 + (f.w2 - 0.5) * 0.08 + cloud * 0.5));
+          }
         } else {
           // korrel, ader en labradoriet: kristallen met een beetje vervorming
-          const du = (warpX(u, v) - 0.5) * 1.2 / n, dv = (warpY(u, v) - 0.5) * 1.2 / n;
+          const du = (warpX(u, v) - 0.5) * 1.2 / n + (warp2X(u, v) - 0.5) * 0.8 / n;
+          const dv = (warpY(u, v) - 0.5) * 1.2 / n + (warp2Y(u, v) - 0.5) * 0.8 / n;
           let cel = vor(u + du, v + dv, tmp);
           // niet alle kristallen even groot: een deel van de grote cellen bestaat uit kleine korrels
-          if (cel.w2 < 0.35) cel = fijn(u + du * 0.5, v + dv * 0.5, tmp2);
-          c = kiesKleur(pal, cel.w).slice();
-          // iets naar de hoofdkleur toe: minder hard dan een mozaïek
-          c = [c[0] + (hoofd[0] - c[0]) * 0.12, c[1] + (hoofd[1] - c[1]) * 0.12, c[2] + (hoofd[2] - c[2]) * 0.12];
-          const j = (cel.w2 - 0.5) * 0.12;
-          c = c.map((q) => q * (1 + j + cloud));
-          // kristalranden iets donkerder
-          if (cel.rand < 0.04) c = c.map((q) => q * (0.93 + cel.rand * 1.75));
-          if (patroon === "labradoriet" && cel.w2 > 0.86) {
-            // blauwe/zilveren glans in een klein deel van de kristallen
-            const g = Math.max(0, golfB(u * 3 % 1, v * 3 % 1) - 0.4) * 1.5 * (cel.w2 - 0.86) / 0.14;
-            c = [c[0] + (95 - c[0]) * g, c[1] + (140 - c[1]) * g, c[2] + (190 - c[2]) * g];
+          if (cel.w2 < 0.35) cel = fijn(u + du * 0.7, v + dv * 0.7, tmp2);
+          c = kristalKleur(cel, u, v);
+          // binnen een kristal is de kleur ook niet egaal
+          c = c.map((q) => q * (1 + (binnen(u, v) - 0.5) * 0.14 + cloud));
+          // kristalranden heel licht donkerder
+          if (cel.rand < 0.03) c = c.map((q) => q * (0.96 + cel.rand * 1.3));
+          if (patroon === "labradoriet" && cel.w2 > 0.84) {
+            // zilverblauwe glans in een klein deel van de kristallen
+            const g = Math.min(1, Math.max(0, golfB(u * 3 % 1, v * 3 % 1) - 0.35) * 1.8) * (cel.w2 - 0.84) / 0.16;
+            c = [c[0] + (150 - c[0]) * g, c[1] + (172 - c[1]) * g, c[2] + (196 - c[2]) * g];
           }
           if (patroon === "ader") {
             const s = Math.sin(2 * Math.PI * (ak * u + al * v) + 7 * golfA(u, v));

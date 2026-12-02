@@ -2,11 +2,11 @@
  * Verhoog VERSIE bij elke wijziging, dan haalt de iPad de nieuwe versie op. */
 importScripts("js/data.js");
 
-const VERSIE = "2026-12-02-3";
+const VERSIE = "2026-12-02-4";
 const CACHE = "grafmonument-" + VERSIE;
 const KERN = [
   "./", "index.html", "css/app.css", "js/app.js", "js/data.js", "manifest.webmanifest",
-  "js/vormen.js", "js/steenkleuren.js", "js/steentextuur.js", "js/voorbeeld3d.js", "vendor/three.min.js",
+  "js/vormen.js", "js/steenkleuren.js", "js/steentextuur.js", "js/voorbeeld3d.js", "vendor/three.min.js", "vendor/studio.hdr",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
 ];
 const PLAATJES = [...self.CATALOGUS.modellen, ...self.CATALOGUS.onderbouw, ...self.CATALOGUS.voorbeelden].map((x) => x.img);
