@@ -26,6 +26,9 @@ body { overscroll-behavior: none; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 img { -webkit-user-drag: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+/* niets blauw selecteren, geen kopieer-menu bij lang indrukken; alleen in invulvelden kan dat wel */
+html { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+input, textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 [hidden] { display: none !important; }
 
 /* ---------- Bovenbalk ---------- */

@@ -2,7 +2,7 @@
  * Verhoog VERSIE bij elke wijziging, dan haalt de iPad de nieuwe versie op. */
 importScripts("js/data.js");
 
-const VERSIE = "2026-12-02-4";
+const VERSIE = "2026-12-02-5";
 const CACHE = "grafmonument-" + VERSIE;
 const KERN = [
   "./", "index.html", "css/app.css", "js/app.js", "js/data.js", "manifest.webmanifest",

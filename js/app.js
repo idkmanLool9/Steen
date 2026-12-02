@@ -1296,6 +1296,11 @@
     if (Math.abs(dx) > 60) lightboxStap(dx < 0 ? 1 : -1);
   });
 
+  // lang indrukken: geen menu (kopiëren, bewaren…) en geen selectie, behalve in invulvelden
+  const invulveld = (t) => t && t.closest && t.closest("input, textarea");
+  document.addEventListener("contextmenu", (e) => { if (!invulveld(e.target)) e.preventDefault(); });
+  document.addEventListener("selectstart", (e) => { if (!invulveld(e.target)) e.preventDefault(); });
+
   window.addEventListener("beforeprint", () => {
     foto3d();
     renderPrint();
