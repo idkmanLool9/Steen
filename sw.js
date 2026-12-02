@@ -2,10 +2,11 @@
  * Verhoog VERSIE bij elke wijziging, dan haalt de iPad de nieuwe versie op. */
 importScripts("js/data.js");
 
-const VERSIE = "2026-12-02-2";
+const VERSIE = "2026-12-02-3";
 const CACHE = "grafmonument-" + VERSIE;
 const KERN = [
   "./", "index.html", "css/app.css", "js/app.js", "js/data.js", "manifest.webmanifest",
+  "js/vormen.js", "js/steenkleuren.js", "js/steentextuur.js", "js/voorbeeld3d.js", "vendor/three.min.js",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
 ];
 const PLAATJES = [...self.CATALOGUS.modellen, ...self.CATALOGUS.onderbouw, ...self.CATALOGUS.voorbeelden].map((x) => x.img);
@@ -22,11 +23,11 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-// Plaatjes: eerst uit de cache. Pagina/code: eerst het netwerk (max. 3 s), anders de cache.
+// Plaatjes en three.js: eerst uit de cache. Pagina/code: eerst het netwerk (max. 3 s), anders de cache.
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
-  if (/\/img\//.test(new URL(req.url).pathname)) {
+  if (/\/(img|vendor)\//.test(new URL(req.url).pathname)) {
     e.respondWith(caches.match(req).then((r) => r || fetch(req)));
     return;
   }

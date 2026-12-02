@@ -5,7 +5,26 @@ Een app voor de iPad. Samen met de familie kies je in vier stappen een grafmonum
 1. **Letterplaat**: 174 modellen (series 1000 tot en met 5000). Je kunt filteren per serie of zoeken op nummer, modellen met een ster op een lijstje zetten en ze groot bekijken. Onder "Voorbeelden" staan de 3D-weergaven uit de folder.
 2. **Onderbouw**: de 48 ontwerpen voor een enkel graf, of "geen onderbouw".
 3. **Steensoort**: de 72 steensoorten uit de folder. Je zoekt op naam, land of andere benaming. De onderbouw kan in dezelfde steen of in een andere.
-4. **Overzicht**: gegevens van de familie, de tekst op de steen, maten en prijs/afspraken. Van hieruit druk je af of bewaar je als PDF.
+4. **Overzicht**: het hele graf als voorbeeld in kleur, de maten, gegevens van de familie en prijs/afspraken. Van hieruit druk je af of bewaar je als PDF.
+
+### Voorbeeld in kleur
+
+Bovenaan het overzicht staat het gekozen graf in 3D, in de kleur van de gekozen steen(en): letterplaat, sokkel, onderbouw en grind. Met één vinger draai je het rond, met twee zoom je in of uit. De knoppen **Schuin**, **Voorkant** en **Bovenaf** zetten het in een vast standpunt.
+
+De tekst die je intypt staat meteen op de steen. Je kiest de **kleur van de letters** (goud, zilver, wit, zwart, brons of gezandstraald) en het **lettertype** (klassiek, modern of sierlijk).
+
+De kleur en tekening van de stenen zijn een **indicatie**. Ze zijn gemeten op foto's van leveranciers en daarna door de app zelf getekend. Echte natuursteen verschilt per blok, dus laat de familie altijd ook een staal of de folder zien. Bij een paar stenen is geen goede foto gevonden en is de kleur geschat: Blue Riff, Cosmo, Duke Black, Grafico, Indian Impala Light, Rosa Bella, Opal en Vulcano.
+
+### Maten
+
+Onder het voorbeeld staan een vooraanzicht en een bovenaanzicht met maatlijnen, en de maten zelf:
+
+- **Graf**: enkel (200 × 100 cm), dubbel (200 × 200 cm) of anders. Lengte en breedte kun je aanpassen.
+- **Letterplaat**: breedte, hoogte en dikte. Standaard volgen ze uit de tekening in de folder en de breedte van het graf.
+- **Sokkel**: hoogte en diepte. De sokkel is zo breed als het graf.
+- **Onderbouw**: hoogte.
+
+Een maat die je zelf aanpast wordt rood gemarkeerd, met de standaardmaat eronder. Met **Standaardmaten terug** zet je alles terug. De totale hoogte boven de grond rekent mee. Alle maten, het voorbeeld in kleur en de tekeningen komen op de afdruk.
 
 Elk ontwerp wordt automatisch bewaard, **alleen op de iPad zelf**. Er gaat niets naar internet. Onder "Ontwerpen" open je eerdere ontwerpen weer of verwijder je ze. Als je in Safari de websitegegevens wist, ben je de ontwerpen kwijt.
 
@@ -26,6 +45,7 @@ Open de app daarna één keer met internet. Hij zet dan alle plaatjes op de iPad
 - **Modellen, onderbouwen en steensoorten** staan in `js/data.js`. Dat is gewone tekst. Een steensoort toevoegen is één regel extra bij `"stenen"`.
 - **Na elke wijziging** verhoog je `VERSIE` in `sw.js`. Dan haalt de iPad de nieuwe versie op zodra hij internet heeft.
 - **De plaatjes** zijn uit de gescande folder geknipt met de scripts in `tools/` (zie hieronder).
+- **Kleur van een steen** aanpassen: in `js/steenkleuren.js` staat per steen een paar kleurcodes met hun aandeel (`c`), het soort tekening (`p`: korrel, golf, ader, labradoriet, effen of gelaagd) en de korrelgrootte in cm (`k`).
 
 ## Wat opviel in de folder
 
@@ -41,7 +61,7 @@ python3 -m http.server 8765 --bind 127.0.0.1        # app lokaal starten
 node tests/smoke.cjs http://127.0.0.1:8765/         # test in een nagebootste iPad (Playwright)
 ```
 
-De test loopt alle stappen door in een liggende en een staande iPad. Hij controleert ook de afdrukweergave, het bewaren na herladen, de lijst met ontwerpen en of de app offline werkt.
+De test loopt alle stappen door in een liggende en een staande iPad. Hij controleert ook het 3D-voorbeeld, de maten, de afdrukweergave, het bewaren na herladen, de lijst met ontwerpen en of de app offline werkt.
 
 Plaatjes opnieuw maken uit de PDF (Python met `opencv-python-headless`, `numpy` en `Pillow`):
 
@@ -51,3 +71,17 @@ python3 tools/crop_scans.py pages uit                    # modellen en onderbouw
 python3 tools/crop_renders.py pages uit                  # 3D-voorbeelden uitknippen
 python3 tools/finish_images.py uit img                   # ruis weg, WebP maken
 ```
+
+Vormen voor het 3D-voorbeeld en de maatschetsen (uit de tekeningen in `img/`, schrijft `js/vormen.js`):
+
+```
+python3 tools/vormen.py [controlemap]                     # controlemap: plaatjes om de herkende vormen na te kijken
+```
+
+Steenkleuren meten (schrijft `js/steenkleuren.js`). De foto's van leveranciers zijn alleen nodig om te meten en staan **niet** in git of in de app:
+
+```
+python3 -I tools/steenkleuren.py fotomap --info info.json
+```
+
+three.js (3D) zit gebundeld in `vendor/three.min.js` (MIT-licentie, zie `vendor/three-LICENSE.txt`). Opnieuw bundelen staat bovenin `tools/three-bundel.js`.

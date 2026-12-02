@@ -36,15 +36,18 @@ function checkData() {
 
 async function main() {
   checkData();
-  const browser = await chromium.launch();
+  // WebGL voor het 3D-voorbeeld (zonder grafische kaart: softwarematig)
+  const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
   const errors = [];
+  // meldingen van de software-GPU zelf zijn geen fouten van de app
+  const gpuRuis = (t) => /GPU stall|GL_|WebGL|swiftshader|ReadPixels/i.test(t);
 
   // ---- iPad liggend ----
   const ipad = devices["iPad Pro 11 landscape"] || devices["iPad (gen 7) landscape"];
   const ctx = await browser.newContext({ ...ipad });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(String(e)));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("console", (m) => m.type() === "error" && !gpuRuis(m.text()) && errors.push(m.text()));
   await page.goto(URL);
   await page.waitForSelector(".tile");
   assert.strictEqual(await page.locator("#model-grid .tile").count(), 174);
@@ -117,16 +120,41 @@ async function main() {
   await page.fill("#f-overledene", "J. de Vries");
   await page.fill("#f-klant", "Familie de Vries");
   await page.fill("#f-tekst", "Hier rust\nJan de Vries\n1940 – 2026");
+
+  // 3D-voorbeeld: er komt een tekening en de knoppen voor het standpunt werken
+  await page.waitForSelector("#v3d-plek canvas", { timeout: 20000 });
+  await page.click('[data-kijk="voor"]');
+  await page.click('[data-kijk="schuin"]');
+  await page.selectOption("#f-letterkleur", "zilver");
+  await page.selectOption("#f-lettertype", "modern");
+  assert.deepStrictEqual(await page.evaluate(() => self.__grafmonument.ontwerp.letters), { kleur: "zilver", type: "modern" });
+
+  // maten: standaard bij een dubbel graf, en zelf aanpassen
   await page.selectOption("#f-graf", "dubbel");
-  await page.waitForTimeout(500);
+  await page.waitForSelector('[data-maat="grafbreedte"]');
+  assert.strictEqual(await page.inputValue('[data-maat="grafbreedte"]'), "200");
+  assert.strictEqual(await page.locator("#schets-voor svg").count(), 1);
+  assert.strictEqual(await page.locator("#schets-boven svg").count(), 1);
+  const hoogte = () => page.textContent(".totaal b").then((t) => parseInt(t, 10));
+  const voor = await hoogte();
+  const plaatH = parseInt(await page.inputValue('[data-maat="plaatHoogte"]'), 10);
+  await page.fill('[data-maat="plaatHoogte"]', String(plaatH + 10));
+  assert.strictEqual(await hoogte(), voor + 10, "totale hoogte loopt mee");
+  assert.ok(await page.locator('[data-maat="plaatHoogte"]').evaluate((e) => e.closest(".maat").classList.contains("eigen")));
+  await page.waitForTimeout(600);
   await shot(page, "6-overzicht");
+  await page.locator(".ov-maten").scrollIntoViewIfNeeded();
+  await shot(page, "6b-maten");
   assert.strictEqual(await page.locator(".step.done").count(), 3);
 
-  // afdrukweergave
+  // afdrukweergave (emulateMedia stuurt geen beforeprint: zelf sturen, zoals Safari doet)
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   await page.emulateMedia({ media: "print" });
   await shot(page, "7-afdruk");
   assert.ok((await page.textContent("#print-sheet")).includes("Jan de Vries"));
   assert.ok((await page.textContent("#print-sheet")).includes("Indian Black"));
+  assert.ok((await page.textContent("#print-sheet")).includes("200 × 200 cm"), "grafmaat op de afdruk");
+  assert.strictEqual(await page.locator("#print-sheet .ps-3d img").count(), 1, "3D-foto op de afdruk");
   await page.emulateMedia({ media: "screen" });
 
   // bewaard na herladen
@@ -134,6 +162,9 @@ async function main() {
   await page.waitForSelector(".overview");
   assert.strictEqual(await page.inputValue("#f-overledene"), "J. de Vries");
   assert.strictEqual(await page.inputValue("#f-graf"), "dubbel");
+  assert.strictEqual(await page.inputValue('[data-maat="plaatHoogte"]'), String(plaatH + 10), "eigen maat bewaard");
+  await page.click("[data-act=maten-standaard]");
+  assert.strictEqual(await page.inputValue('[data-maat="plaatHoogte"]'), String(plaatH));
 
   // nieuw ontwerp; oud staat in de lijst en is weer te openen
   await page.click("#btn-nieuw");
@@ -162,7 +193,7 @@ async function main() {
     const keys = await caches.keys();
     if (!keys.length) return false;
     const c = await caches.open(keys[0]);
-    return (await c.keys()).length >= 230;
+    return (await c.keys()).length >= 235;
   }, null, { timeout: 30000 });
   await ctx.setOffline(true);
   await page.reload();
@@ -189,6 +220,8 @@ async function main() {
   await p2.click(".sum-next");
   await p2.click(".sum-next");
   await p2.waitForSelector(".overview");
+  await p2.waitForSelector("#v3d-plek canvas", { timeout: 20000 });
+  await p2.waitForTimeout(400);
   await shot(p2, "10-overzicht-staand");
   await ctx2.close();
 
