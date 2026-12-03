@@ -749,7 +749,7 @@
             </div>
           </div>
           <div id="v3d-plek" class="v3d-plek"><div class="v3d-leeg">Voorbeeld laden…</div></div>
-          <p class="v3d-noot">Draaien met één vinger, in- en uitzoomen met twee. Kleur en tekening zijn een indicatie: echte steen verschilt per blok.</p>
+          <p class="v3d-noot">Draaien met één vinger, schuiven en zoomen met twee vingers (muis: rechterknop schuift). Kleur en tekening zijn een indicatie: echte steen verschilt per blok.</p>
           <div class="v3d-tekst">
             ${field("tekst", "Tekst op de steen", "textarea", 'placeholder="Bijvoorbeeld:&#10;Hier rust&#10;Jan de Vries&#10;1940 – 2026"')}
             <div class="letters">

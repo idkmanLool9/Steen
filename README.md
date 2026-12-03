@@ -9,7 +9,7 @@ Een app voor de iPad. Samen met de familie kies je in vier stappen een grafmonum
 
 ### Voorbeeld in kleur
 
-Bovenaan het overzicht staat het gekozen graf in 3D, in de kleur van de gekozen steen(en): letterplaat, sokkel, onderbouw en grind. Met één vinger draai je het rond, met twee zoom je in of uit. De knoppen **Schuin**, **Voorkant** en **Bovenaf** zetten het in een vast standpunt.
+Bovenaan het overzicht staat het gekozen graf in 3D, in de kleur van de gekozen steen(en): letterplaat, sokkel, onderbouw en grind. Met één vinger draai je het rond, met twee schuif je het omhoog, omlaag of opzij en zoom je in of uit. Met een muis schuif je met de rechterknop. De knoppen **Schuin**, **Voorkant** en **Bovenaf** zetten het in een vast standpunt.
 
 Het graf staat in een lichte fotostudio, zoals de voorbeelden in de folder. De steen is gepolijst: een spiegelglad oppervlak over de korrel, met licht afgeschuinde randen. Letters zijn ingehakt (je ziet licht en schaduw in de groef), en gezandstraalde delen uit de tekening zijn mat.
 

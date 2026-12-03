@@ -133,7 +133,10 @@ export function maakVoorbeeld() {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
-  controls.enablePan = false;
+  // verschuiven: rechtermuisknop, of op de iPad met twee vingers (tegelijk knijpen = zoomen)
+  controls.enablePan = true;
+  controls.screenSpacePanning = true;
+  controls.panSpeed = 0.8;
   controls.maxPolarAngle = Math.PI * 0.49;
   controls.minDistance = 60;
   controls.maxDistance = 1200;
@@ -162,7 +165,19 @@ export function maakVoorbeeld() {
       if (bezig) teken();
     });
   }
-  controls.addEventListener("change", teken);
+  controls.addEventListener("change", () => {
+    // niet zo ver verschuiven dat het graf uit beeld raakt
+    const d = maat.doos;
+    if (!d.isEmpty()) {
+      const m = 40;
+      const t = controls.target, oud = t.clone();
+      t.x = Math.min(d.max.x + m, Math.max(d.min.x - m, t.x));
+      t.y = Math.min(d.max.y + m, Math.max(0, t.y));
+      t.z = Math.min(d.max.z + m, Math.max(d.min.z - m, t.z));
+      camera.position.add(t.clone().sub(oud));
+    }
+    teken();
+  });
 
   function maatVanDoek() {
     const w = el.clientWidth, h = el.clientHeight;
