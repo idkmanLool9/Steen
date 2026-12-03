@@ -20,10 +20,10 @@ De tekst die je intypt staat meteen op de steen. Je kiest de **kleur van de lett
 Onder het voorbeeld staat het kaartje **Versiering**:
 
 - **Symbool**: kruis, duif, hart, roos, tulp, lotus, vlinder, biddende handen, kaars, anker, boom, klaver, veer, ster, davidster, halve maan en ster, oneindig, muzieknoten of een pootafdruk. Het wordt ingehakt in de kleur van de letters. Je kiest de plaats (boven, onder, links of rechts van de tekst, of links én rechts) en de grootte (8 tot 22 cm). Aan beide kanten kijken de symbolen naar elkaar toe.
-- **Fotomedaillon**: kies een foto uit de fotobibliotheek van de iPad of maak er een met de camera. Hij komt als ovaal porseleinen medaillon met een metalen rand op de steen (rand in de kleur van de letters, anders zilver). Je kiest het formaat (7 × 9 tot 13 × 18 cm), de plaats en eventueel zwart-wit. De foto wordt verkleind bewaard, alleen op de iPad.
+- **Fotomedaillon**: kies een foto uit de fotobibliotheek van de iPad of maak er een met de camera. Hij komt als ovaal porseleinen medaillon met een metalen rand op de steen (rand in de kleur van de letters, anders zilver). Hij staat linksboven of rechtsboven op de steen; je kiest ook het formaat (7 × 9 tot 13 × 18 cm) en eventueel zwart-wit. De foto wordt verkleind bewaard, alleen op de iPad.
 - **Op het graf**: een vaas en/of een lantaarn met kaars, links, rechts of in het midden voor de steen, in brons, RVS, zwart of dezelfde steen.
 
-Tekst, symbool en foto worden samen netjes in het tekstvak van de letterplaat gezet. Past het niet, dan worden symbool en foto kleiner.
+Tekst en symbool staan samen in het midden van de letterplaat. Zouden ze de foto raken, dan schuiven ze omlaag of iets opzij; past het dan nog niet, dan worden ze kleiner.
 
 De kleur en tekening van de stenen zijn een **indicatie**. Ze zijn gemeten op foto's van leveranciers en daarna door de app zelf getekend. Echte natuursteen verschilt per blok, dus laat de familie altijd ook een staal of de folder zien. Bij een paar stenen is geen goede foto gevonden en is de kleur geschat: Blue Riff, Cosmo, Duke Black, Grafico, Indian Impala Light, Rosa Bella, Opal en Vulcano.
 

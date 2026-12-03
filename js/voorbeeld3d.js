@@ -690,14 +690,59 @@ export function maakVoorbeeld() {
     return cv;
   }
 
-  /* Tekstvak indelen: tekst, symbool en foto samen netjes in het midden. Alles in pixels.
-   * Geeft { tekst, items }: tekst met cx, cy, size (of null), items met x, y, b, h. */
+  /* Tekstvak indelen. Alles in pixels. Geeft { tekst, items }: tekst met cx, cy, size (of null),
+   * items (symbool, foto) met x, y, b, h.
+   * De foto staat in de hoek linksboven of rechtsboven; tekst en symbool staan samen in het midden
+   * en schuiven alleen opzij of omlaag als ze de foto zouden raken. */
   function indeling(ctx, spec, vak) {
+    const v = spec.versiering || {};
+    if (!v.foto) return stroom(ctx, spec, vak);
+    const pc = vak.pc, gat = 2.5 * pc;
+    let b = v.fotoB * pc, h = v.fotoH * pc;
+    const k = Math.min(1, (0.3 * vak.w) / b, (0.5 * vak.h) / h);
+    b *= k;
+    h *= k;
+    const foto = { soort: "foto", b, h, x: v.fotoPlek === "rechts" ? vak.x + vak.w - b : vak.x, y: vak.y };
+    const raakt = (r) => r.x < foto.x + b + gat && r.x + r.b > foto.x - gat && r.y < foto.y + h + gat && r.y + r.h > foto.y - gat;
+    const delen = (ind) => {
+      const r = ind.items.map((it) => ({ x: it.x, y: it.y, b: it.b, h: it.h }));
+      const t = ind.tekst;
+      if (t) r.push({ x: t.cx - t.bw / 2, y: t.cy - t.bh / 2, b: t.bw, h: t.bh });
+      return r;
+    };
+    const maat = (ind) => (ind.tekst ? ind.tekst.size : ind.items.reduce((s, it) => s + it.h, 0));
+    // eerst het hele vak; raakt dat de foto, dan smaller (aan beide kanten, blijft in het midden), lager of opzij
+    let beste = stroom(ctx, spec, vak);
+    if (delen(beste).some(raakt)) {
+      beste = null;
+      // [vak, voorkeur]: liefst in het midden van de steen; alleen opzij als de letters dan duidelijk groter worden
+      const rechts = v.fotoPlek === "rechts";
+      const opties = [
+        [Object.assign({}, vak, { x: vak.x + b + gat, w: vak.w - 2 * (b + gat) }), 1],
+        [Object.assign({}, vak, { y: vak.y + h + gat, h: vak.h - h - gat }), 1],
+        [Object.assign({}, vak, { x: rechts ? vak.x : vak.x + b + gat, w: vak.w - b - gat }), 0.85],
+      ];
+      let score = 0;
+      opties.forEach(([vk, voorkeur]) => {
+        if (vk.w < 4 * pc || vk.h < 4 * pc) return;
+        const ind = stroom(ctx, spec, vk);
+        if (maat(ind) * voorkeur > score) {
+          score = maat(ind) * voorkeur;
+          beste = ind;
+        }
+      });
+      if (!beste) beste = stroom(ctx, spec, vak);
+    }
+    beste.items.push(foto);
+    return beste;
+  }
+
+  // tekst en symbool samen netjes in het midden van het vak
+  function stroom(ctx, spec, vak) {
     const v = spec.versiering || {};
     const pc = vak.pc;
     let gat = 3 * pc;
     const plek = { boven: [], onder: [], links: [], rechts: [] };
-    if (v.foto) (plek[v.fotoPlek] || plek.boven).push({ soort: "foto", b: v.fotoB * pc, h: v.fotoH * pc });
     if (v.symbool && self.Symbolen) {
       const h = (v.symboolMaat || 12) * pc;
       const sym = { soort: "symbool", id: v.symbool, h, b: h * Symbolen.verhouding(v.symbool) };

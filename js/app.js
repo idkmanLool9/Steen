@@ -59,7 +59,7 @@
       letters: { kleur: "goud", type: "klassiek" },
       versiering: {
         symbool: null, symboolPlek: "boven", symboolMaat: 12,
-        foto: null, fotoMaat: "9x12", fotoPlek: "boven", fotoZw: false,
+        foto: null, fotoMaat: "9x12", fotoPlek: "links", fotoZw: false,
         vaas: "", lantaarn: "", accMateriaal: "brons",
       },
     };
@@ -73,6 +73,8 @@
     o.maten = Object.assign({}, o.maten);
     o.letters = Object.assign({}, leeg.letters, o.letters);
     o.versiering = Object.assign({}, leeg.versiering, o.versiering);
+    // de foto staat in een hoek: links- of rechtsboven (vroeger ook boven of naast de tekst)
+    if (o.versiering.fotoPlek !== "rechts") o.versiering.fotoPlek = "links";
     return o;
   }
 
@@ -623,7 +625,7 @@
   const SYMBOOL_PLEK = { boven: "Boven de tekst", onder: "Onder de tekst", links: "Links van de tekst", rechts: "Rechts van de tekst", beide: "Links én rechts" };
   const SYMBOOL_MAAT = { 8: "Klein · 8 cm", 12: "Middel · 12 cm", 16: "Groot · 16 cm", 22: "Heel groot · 22 cm" };
   const FOTO_MAAT = { "7x9": "7 × 9 cm", "9x12": "9 × 12 cm", "11x15": "11 × 15 cm", "13x18": "13 × 18 cm" };
-  const FOTO_PLEK = { boven: "Boven de tekst", links: "Links van de tekst", rechts: "Rechts van de tekst" };
+  const FOTO_PLEK = { links: "Linksboven", rechts: "Rechtsboven" };
   const ACC_PLEK = { "": "Geen", links: "Links", midden: "In het midden", rechts: "Rechts" };
   const ACC_MATERIAAL = { brons: "Brons", rvs: "RVS", zwart: "Zwart gecoat", steen: "Zelfde steen" };
   const opties = (namen, gekozen) => Object.entries(namen).map(([k, n]) => `<option value="${k}" ${k === String(gekozen) ? "selected" : ""}>${n}</option>`).join("");
@@ -678,7 +680,7 @@
     const v = o.versiering;
     const r = [];
     if (v.symbool) r.push(["Symbool", `<span class="ps-sym">${Symbolen.svg(v.symbool)}</span>` + esc(Symbolen.naam(v.symbool)) + ` <span class="ps-sub">${esc(SYMBOOL_PLEK[v.symboolPlek].toLowerCase())} · ${+v.symboolMaat || 12} cm hoog</span>`]);
-    if (v.foto) r.push(["Fotomedaillon", esc(FOTO_MAAT[v.fotoMaat] || FOTO_MAAT["9x12"]) + ` <span class="ps-sub">${esc(FOTO_PLEK[v.fotoPlek].toLowerCase())}${v.fotoZw ? " · zwart-wit" : ""}</span>`]);
+    if (v.foto) r.push(["Fotomedaillon", esc(FOTO_MAAT[v.fotoMaat] || FOTO_MAAT["9x12"]) + ` <span class="ps-sub">${esc((FOTO_PLEK[v.fotoPlek] || FOTO_PLEK.links).toLowerCase())}${v.fotoZw ? " · zwart-wit" : ""}</span>`]);
     const mat = esc(ACC_MATERIAAL[v.accMateriaal] || "").replace(/ \(.*\)$/, "");
     if (v.vaas && v.lantaarn) r.push(["Vaas en lantaarn", mat + ` <span class="ps-sub">vaas ${esc(ACC_PLEK[v.vaas].toLowerCase())} · lantaarn ${esc(ACC_PLEK[v.lantaarn].toLowerCase())}</span>`]);
     else if (v.vaas) r.push(["Vaas", mat + ` <span class="ps-sub">${esc(ACC_PLEK[v.vaas].toLowerCase())}</span>`]);
