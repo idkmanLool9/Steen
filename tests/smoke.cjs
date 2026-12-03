@@ -159,19 +159,21 @@ async function main() {
   await page.locator(".ov-vers").scrollIntoViewIfNeeded();
   await shot(page, "6d-versiering");
 
-  // bedrijfsgegevens met logo
+  // bedrijfsgegevens: standaard die van het klooster, met logo; aanpassen en terugzetten kan
   await page.click("#btn-bedrijf");
   await page.waitForSelector(".dlg-bedrijf");
-  await page.fill("#b-naam", "Natuursteen Voorbeeld");
-  await page.fill("#b-kvk", "12345678");
-  await page.setInputFiles("#logo-invoer", foto);
-  await page.waitForSelector(".logo-vak img");
+  assert.strictEqual(await page.inputValue("#b-naam"), "Syrisch-Orthodoxe Kerk van Antiochië");
+  assert.strictEqual(await page.inputValue("#b-kvk"), "58679561");
+  assert.strictEqual(await page.getAttribute(".logo-vak img", "src"), "img/logo.jpg");
   await shot(page, "6e-bedrijf");
+  await page.fill("#b-naam", "Ander bedrijf");
+  await page.setInputFiles("#logo-invoer", foto);
+  await page.waitForFunction(() => /^data:image\/png/.test(document.querySelector(".logo-vak img").src));
+  assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("grafmonument.bedrijf")).naam), "Ander bedrijf");
+  await page.click(".dlg-bedrijf [data-act=bedrijf-standaard]");
+  assert.strictEqual(await page.inputValue("#b-naam"), "Syrisch-Orthodoxe Kerk van Antiochië");
+  assert.strictEqual(await page.getAttribute(".logo-vak img", "src"), "img/logo.jpg");
   await page.click(".dlg-bedrijf [data-act=dlg-sluit]");
-  const bedrijf = await page.evaluate(() => JSON.parse(localStorage.getItem("grafmonument.bedrijf")));
-  assert.strictEqual(bedrijf.naam, "Natuursteen Voorbeeld");
-  assert.match(bedrijf.logo, /^data:image\/png;base64,/);
-  assert.strictEqual(await page.evaluate(() => self.__grafmonument.ontwerp.offerte), null, "nog geen offertenummer");
 
   // maten: standaard bij een dubbel graf, en zelf aanpassen
   await page.selectOption("#f-graf", "dubbel");
@@ -202,14 +204,13 @@ async function main() {
   assert.strictEqual(await page.locator("#print-sheet .ps-fotos img").count(), 2, "3D-foto's op de afdruk (schuin en voorkant)");
   assert.strictEqual(await page.locator("#print-sheet .ps-schets svg").count(), 3, "voor-, zij- en bovenaanzicht");
   assert.ok((await page.textContent("#print-sheet")).includes("Blad 2 van 2"));
-  // offertenummer, geldigheid en bedrijfsgegevens
-  const offerte = await page.evaluate(() => self.__grafmonument.ontwerp.offerte);
-  assert.match(offerte.nummer, /^\d{4}-001$/, "eerste offertenummer van het jaar");
+  // bedrijfsgegevens en versiering op de afdruk, geen offertenummer
   const blad = await page.textContent("#print-sheet");
-  for (const t of ["Offerte grafmonument", offerte.nummer, "Geldig tot", "Natuursteen Voorbeeld", "KvK 12345678", "Duif", "Fotomedaillon", "Vaas en lantaarn"]) {
+  for (const t of ["Ontwerp grafmonument", "Syrisch-Orthodoxe Kerk van Antiochië", "Glanerbrugstraat 33", "KvK 58679561", "Duif", "Fotomedaillon", "Vaas en lantaarn"]) {
     assert.ok(blad.includes(t), "op de afdruk: " + t);
   }
-  assert.strictEqual(await page.locator("#print-sheet .ps-logo").count(), 1, "logo op de afdruk");
+  for (const t of ["Offerte", "Geldig tot", "btw", "IBAN"]) assert.ok(!blad.includes(t), "niet op de afdruk: " + t);
+  assert.strictEqual(await page.getAttribute("#print-sheet .ps-logo", "src"), "img/logo.jpg", "logo op de afdruk");
   await page.emulateMedia({ media: "screen" });
 
   // bewaard na herladen
@@ -219,9 +220,7 @@ async function main() {
   assert.strictEqual(await page.inputValue("#f-graf"), "dubbel");
   assert.strictEqual(await page.inputValue('[data-maat="plaatHoogte"]'), String(plaatH + 10), "eigen maat bewaard");
   assert.strictEqual(await page.evaluate(() => self.__grafmonument.ontwerp.versiering.symbool), "duif", "versiering bewaard");
-  assert.strictEqual(await page.evaluate(() => self.__grafmonument.ontwerp.offerte.nummer), offerte.nummer, "nummer blijft bij het ontwerp");
-  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
-  assert.strictEqual(await page.evaluate(() => self.__grafmonument.ontwerp.offerte.nummer), offerte.nummer, "opnieuw afdrukken: zelfde nummer");
+
   await page.click("[data-act=maten-standaard]");
   assert.strictEqual(await page.inputValue('[data-maat="plaatHoogte"]'), String(plaatH));
 

@@ -44,14 +44,12 @@ Een maat die je zelf aanpast wordt rood gemarkeerd, met de standaardmaat eronder
 
 De afdruk heeft twee bladen:
 
-1. **Offerte**: je logo en bedrijfsgegevens, het offertenummer met datum en "geldig tot", het voorbeeld in kleur (schuin, zoals je het in beeld had, en recht van voren), de gegevens van de familie, de keuze met een staaltje van de steen en de versiering, de tekst, prijs en afspraken, en een plek voor naam, datum en handtekening voor akkoord.
+1. **Ontwerp**: het logo en de gegevens van het klooster, de datum, het voorbeeld in kleur (schuin, zoals je het in beeld had, en recht van voren), de gegevens van de familie, de keuze met een staaltje van de steen en de versiering, de tekst, prijs en afspraken, en een plek voor naam, datum en handtekening voor akkoord.
 2. **Werktekening**: voor-, zij- en bovenaanzicht met maten, een tabel met alle maten en de tekeningen uit de folder.
 
-Er staat geen webadres, datum of paginanummer van de browser op; de bladen hebben hun eigen voettekst met je bedrijfsnaam, KvK-, btw- en IBAN-nummer en "Blad 1 van 2".
+Er staat geen webadres, datum of paginanummer van de browser op; de bladen hebben hun eigen voettekst met de naam en het KvK-nummer en "Blad 1 van 2".
 
-**Bedrijfsgegevens** vul je één keer in: via het gebouwtje rechtsboven, of in het overzicht onder de knop Afdrukken. Logo, naam, adres, telefoon, e-mail, website, KvK, btw en IBAN, hoeveel dagen een offerte geldig is (standaard 30) en het volgende offertenummer. Ze worden alleen op de iPad bewaard.
-
-**Offertenummer**: een ontwerp krijgt bij de eerste keer afdrukken een nummer, zoals 2026-001. Het nummer blijft bij dat ontwerp, ook als je het later opnieuw afdrukt; de datum en "geldig tot" worden dan bijgewerkt. Elk jaar begint de telling weer bij 1. Wil je aansluiten op je eigen administratie, zet dan in Bedrijfsgegevens het volgende nummer.
+**Bedrijfsgegevens** staan standaard al goed: Syrisch-Orthodoxe Kerk van Antiochië, Glanerbrugstraat 33, 7585 PK Glane, met het logo van het klooster (`img/logo.jpg`). Aanpassen kan via het gebouwtje rechtsboven of in het overzicht onder de knop Afdrukken; dat wordt alleen op die iPad bewaard. Met **Standaardgegevens en -logo terugzetten** staat alles weer zoals het hoort. Btw en IBAN zijn leeg; vul je ze in, dan komen ze in de voettekst.
 
 Elk ontwerp wordt automatisch bewaard, **alleen op de iPad zelf**. Er gaat niets naar internet. Onder "Ontwerpen" open je eerdere ontwerpen weer of verwijder je ze. Als je in Safari de websitegegevens wist, ben je de ontwerpen kwijt.
 
@@ -88,7 +86,7 @@ python3 -m http.server 8765 --bind 127.0.0.1        # app lokaal starten
 node tests/smoke.cjs http://127.0.0.1:8765/         # test in een nagebootste iPad (Playwright)
 ```
 
-De test loopt alle stappen door in een liggende en een staande iPad. Hij controleert ook het 3D-voorbeeld, de maten, de versiering (symbool, foto, vaas en lantaarn), de bedrijfsgegevens en het offertenummer, de afdrukweergave, het bewaren na herladen, de lijst met ontwerpen en of de app offline werkt.
+De test loopt alle stappen door in een liggende en een staande iPad. Hij controleert ook het 3D-voorbeeld, de maten, de versiering (symbool, foto, vaas en lantaarn), de bedrijfsgegevens met logo, de afdrukweergave, het bewaren na herladen, de lijst met ontwerpen en of de app offline werkt.
 
 Plaatjes opnieuw maken uit de PDF (Python met `opencv-python-headless`, `numpy` en `Pillow`):
 

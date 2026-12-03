@@ -62,7 +62,6 @@
         foto: null, fotoMaat: "9x12", fotoPlek: "boven", fotoZw: false,
         vaas: "", lantaarn: "", accMateriaal: "brons",
       },
-      offerte: null, // { nummer, datum } zodra het ontwerp voor het eerst wordt afgedrukt
     };
   }
 
@@ -74,7 +73,6 @@
     o.maten = Object.assign({}, o.maten);
     o.letters = Object.assign({}, leeg.letters, o.letters);
     o.versiering = Object.assign({}, leeg.versiering, o.versiering);
-    if (o.offerte === undefined) o.offerte = null;
     return o;
   }
 
@@ -82,16 +80,20 @@
   let ontwerp = ontwerpen.find((o) => o.id === store.get(KEY.huidig, null)) || nieuwOntwerp();
   let lijstje = Object.assign({ model: [], onderbouw: [] }, store.get(KEY.lijstje, {}));
 
-  /* Eigen bedrijfsgegevens voor op de offerte (alleen op deze iPad) */
+  /* Eigen bedrijfsgegevens voor op de afdruk. Standaard die van het klooster; aanpassen kan op de iPad zelf. */
   const BEDRIJF_VELDEN = [
     ["naam", "Bedrijfsnaam", "text", true], ["adres", "Straat en huisnummer"], ["plaats", "Postcode en plaats"],
     ["telefoon", "Telefoon", "tel"], ["email", "E-mail", "email"],
     ["website", "Website", "url"], ["kvk", "KvK-nummer"], ["btw", "Btw-nummer"], ["iban", "IBAN"],
   ];
-  const bedrijf = Object.assign(
-    { naam: "", adres: "", plaats: "", telefoon: "", email: "", website: "", kvk: "", btw: "", iban: "", logo: null, geldig: 30, teller: null },
-    store.get(KEY.bedrijf, {}),
-  );
+  const STANDAARD_BEDRIJF = {
+    naam: "Syrisch-Orthodoxe Kerk van Antiochië", adres: "Glanerbrugstraat 33", plaats: "7585 PK Glane",
+    telefoon: "+31 6 39326795", email: "monastery@morephrem.com", website: "www.morephrem.com",
+    kvk: "58679561", btw: "", iban: "", logo: "img/logo.jpg",
+  };
+  const bedrijf = Object.assign({}, STANDAARD_BEDRIJF, store.get(KEY.bedrijf, {}));
+  delete bedrijf.geldig; // uit een eerdere versie (offertenummers)
+  delete bedrijf.teller;
   const heeftBedrijf = () => !!(bedrijf.naam.trim() || bedrijf.logo);
 
   const ui = {
@@ -802,8 +804,7 @@
             <button class="btn primary" data-act="print">Afdrukken / PDF</button>
             <button class="btn" data-act="nieuw">Nieuw ontwerp</button>
           </div>
-          <p class="offerte-regel"><span id="offerte-regel">${offerteRegel()}</span>
-            <button class="link" data-act="bedrijf">${heeftBedrijf() ? "Bedrijfsgegevens" : "Eigen logo en bedrijfsgegevens op de offerte"}</button></p>
+          <p class="bedrijf-regel"><button class="link" data-act="bedrijf">${heeftBedrijf() ? "Bedrijfsgegevens op de afdruk" : "Logo en bedrijfsgegevens op de afdruk"}</button></p>
           <p class="privacy">Wordt automatisch bewaard, alleen op deze iPad. Laatst bewaard: <span id="laatst">${ontwerp.gewijzigd ? new Date(ontwerp.gewijzigd).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" }) : "nog niet"}</span>.</p>
         </section>
       </div>`;
@@ -965,16 +966,9 @@
     const rij = (k, v) => (v ? `<tr><th>${k}</th><td>${v}</td></tr>` : "");
     const staal = (st) => (st ? `<span class="ps-staal" style="background-image:url(${SteenTextuur.staal(kleurVan(st))})"></span>` : "");
     const grafTekst = (GRAF_NAAM[g.graf] || GRAF_NAAM.enkel) + " · " + w.graflengte + x + w.grafbreedte + " cm";
-    const of = ontwerp.offerte;
-    const dag = esc(datum(of ? of.datum : ontwerp.gewijzigd || ontwerp.aangemaakt));
-    // offertegegevens rechts in de kop (blad 1 uitgebreid, blad 2 kort)
-    const meta = (uitgebreid) => of
-      ? uitgebreid
-        ? `<dl class="ps-meta"><dt>Offertenummer</dt><dd>${esc(of.nummer)}</dd><dt>Datum</dt><dd>${dag}</dd><dt>Geldig tot</dt><dd>${esc(datum(geldigTot()))}</dd></dl>`
-        : `<div class="ps-datum">Offerte ${esc(of.nummer)} · ${dag}</div>`
-      : `<div class="ps-datum">${dag}</div>`;
-    const kop = (titel, onder, uitgebreid) => `
-      <header class="ps-kop"><div><h1>${titel}</h1>${onder ? `<p>${onder}</p>` : ""}</div>${meta(uitgebreid)}</header>`;
+    const dag = esc(datum(ontwerp.gewijzigd || ontwerp.aangemaakt));
+    const kop = (titel, onder) => `
+      <header class="ps-kop"><div><h1>${titel}</h1>${onder ? `<p>${onder}</p>` : ""}</div><div class="ps-datum">${dag}</div></header>`;
     const b = bedrijf;
     const regel = (...delen) => delen.filter((x) => x && String(x).trim()).map(esc).join(" · ");
     const briefhoofd = heeftBedrijf() ? `
@@ -1002,7 +996,7 @@
     const blad1 = `
       <section class="ps-blad ${briefhoofd ? "met-bedrijf" : ""}">
         ${briefhoofd}
-        ${kop(of ? "Offerte grafmonument" : "Ontwerp grafmonument", g.overledene ? "Voor " + esc(g.overledene) : "", true)}
+        ${kop("Ontwerp grafmonument", g.overledene ? "Voor " + esc(g.overledene) : "")}
         ${fotos}
         <div class="ps-twee">
           <table class="ps-table">
@@ -1133,7 +1127,7 @@
     const rows = ontwerpen.map((o) => {
       const m = o.model && modelById.get(o.model);
       const lp = steenVoor("letterplaat", o);
-      const delen = [o.offerte ? "offerte " + o.offerte.nummer : null, m ? "Model " + modelLabel(m) : null, o.onderbouw === "geen" ? "geen onderbouw" : o.onderbouw ? "onderbouw " + o.onderbouw : null, lp ? lp.naam : null].filter(Boolean);
+      const delen = [m ? "Model " + modelLabel(m) : null, o.onderbouw === "geen" ? "geen onderbouw" : o.onderbouw ? "onderbouw " + o.onderbouw : null, lp ? lp.naam : null].filter(Boolean);
       return `
         <li class="${o.id === ontwerp.id ? "current" : ""}" data-id="${o.id}">
           <span class="sum-thumb">${m ? `<img src="${m.img}" alt="">` : "+"}</span>
@@ -1153,48 +1147,15 @@
     dlg.hidden = false;
   }
 
-  /* ---------- Bedrijfsgegevens en offertenummer ---------- */
-  function volgendNummer() {
-    const jaar = new Date().getFullYear();
-    const t = bedrijf.teller && bedrijf.teller.jaar === jaar ? bedrijf.teller : { jaar, nr: 1 };
-    return { jaar, nr: Math.max(1, Math.round(+t.nr) || 1) };
-  }
-  // bij afdrukken: het ontwerp krijgt (eenmalig) een offertenummer; de datum is die van de laatste afdruk
-  function offerteKlaar() {
-    if (!heeftInhoud(ontwerp)) return;
-    const nu = new Date();
-    if (!ontwerp.offerte) {
-      const t = volgendNummer();
-      ontwerp.offerte = { nummer: `${t.jaar}-${String(t.nr).padStart(3, "0")}`, datum: nu.toISOString() };
-      bedrijf.teller = { jaar: t.jaar, nr: t.nr + 1 };
-      store.set(KEY.bedrijf, bedrijf);
-    } else {
-      ontwerp.offerte.datum = nu.toISOString();
-    }
-    bewaar();
-    const r = $("#offerte-regel");
-    if (r) r.innerHTML = offerteRegel();
-  }
-  function geldigTot(o = ontwerp) {
-    const d = new Date(o.offerte.datum);
-    d.setDate(d.getDate() + (Math.round(+bedrijf.geldig) || 30));
-    return d.toISOString();
-  }
-  function offerteRegel() {
-    return ontwerp.offerte
-      ? `Offerte <b>${esc(ontwerp.offerte.nummer)}</b> · ${esc(datum(ontwerp.offerte.datum))} · geldig tot ${esc(datum(geldigTot()))}`
-      : `Bij afdrukken krijgt dit ontwerp offertenummer <b>${volgendNummer().jaar}-${String(volgendNummer().nr).padStart(3, "0")}</b>.`;
-  }
-
+  /* ---------- Bedrijfsgegevens ---------- */
   function openBedrijf() {
     const veld = ([k, label, type = "text", vol]) => `<div class="field ${vol ? "full" : ""}"><label for="b-${k}">${label}</label>
       <input id="b-${k}" type="${type}" data-bedrijf="${k}" value="${esc(bedrijf[k])}" ${type === "email" || type === "url" ? 'autocapitalize="off"' : ""}></div>`;
-    const t = volgendNummer();
     const dlg = $("#dialog");
     dlg.innerHTML = `
       <div class="dlg dlg-bedrijf" role="dialog" aria-modal="true" aria-label="Bedrijfsgegevens">
         <header><h2>Bedrijfsgegevens</h2><button class="btn primary" data-act="dlg-sluit">Klaar</button></header>
-        <p class="privacy dlg-uitleg">Deze gegevens staan boven- en onderaan op elke offerte. Ze worden alleen op deze iPad bewaard.</p>
+        <p class="privacy dlg-uitleg">Deze gegevens staan boven- en onderaan op elke afdruk. Wijzigingen worden alleen op deze iPad bewaard.</p>
         <div class="bedrijf-logo">
           <div class="logo-vak">${bedrijf.logo ? `<img src="${bedrijf.logo}" alt="Logo">` : `<span>Geen logo</span>`}</div>
           <div class="foto-knoppen">
@@ -1203,14 +1164,7 @@
           </div>
         </div>
         <div class="fields">${BEDRIJF_VELDEN.map(veld).join("")}</div>
-        <h3 class="dlg-sub">Offerte</h3>
-        <div class="fields">
-          <div class="field"><label for="b-geldig">Geldig (dagen)</label>
-            <input id="b-geldig" type="number" inputmode="numeric" min="1" max="365" data-bedrijf="geldig" value="${esc(bedrijf.geldig)}"></div>
-          <div class="field"><label for="b-teller">Volgend offertenummer</label>
-            <div class="nummer-veld"><span>${t.jaar}-</span><input id="b-teller" type="number" inputmode="numeric" min="1" max="99999" data-bedrijf="teller" value="${t.nr}"></div></div>
-        </div>
-        <p class="privacy">Elk ontwerp krijgt bij de eerste keer afdrukken een eigen nummer. Het telt per jaar op en begint in januari weer bij 1.</p>
+        <div class="dlg-voet"><button class="link" data-act="bedrijf-standaard">Standaardgegevens en -logo terugzetten</button></div>
       </div>`;
     dlg.hidden = false;
   }
@@ -1220,8 +1174,6 @@
     const doe = () => {
       store.set(KEY.bedrijf, bedrijf);
       renderPrint();
-      const r = $("#offerte-regel");
-      if (r) r.innerHTML = offerteRegel();
     };
     if (direct) doe();
     else bedrijfTimer = setTimeout(doe, 300);
@@ -1372,13 +1324,18 @@
         break;
       }
       case "print":
-        offerteKlaar();
         foto3d();
         renderPrint();
         window.print();
         break;
       case "bedrijf":
         openBedrijf();
+        break;
+      case "bedrijf-standaard":
+        Object.assign(bedrijf, STANDAARD_BEDRIJF);
+        bewaarBedrijf(true);
+        openBedrijf();
+        toast("Standaardgegevens en logo staan er weer.");
         break;
       case "logo-weg":
         bedrijf.logo = null;
@@ -1482,10 +1439,7 @@
       }, 300);
       ververs3d();
     } else if (t.dataset.bedrijf) {
-      const k = t.dataset.bedrijf;
-      if (k === "teller") bedrijf.teller = { jaar: new Date().getFullYear(), nr: Math.max(1, parseInt(t.value, 10) || 1) };
-      else if (k === "geldig") bedrijf.geldig = Math.min(365, Math.max(1, parseInt(t.value, 10) || 30));
-      else bedrijf[k] = t.value;
+      bedrijf[t.dataset.bedrijf] = t.value;
       bewaarBedrijf();
     } else if (t.dataset.veld) {
       ontwerp.gegevens[t.dataset.veld] = t.value;
@@ -1584,7 +1538,6 @@
   document.addEventListener("selectstart", (e) => { if (!invulveld(e.target)) e.preventDefault(); });
 
   window.addEventListener("beforeprint", () => {
-    offerteKlaar();
     foto3d();
     renderPrint();
   });
