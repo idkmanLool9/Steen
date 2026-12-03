@@ -20,7 +20,7 @@
 
   const STAPPEN = ["letterplaat", "onderbouw", "steen", "overzicht"];
   const STAP_NAAM = { letterplaat: "Letterplaat", onderbouw: "Onderbouw", steen: "Steensoort", overzicht: "Overzicht" };
-  const KEY = { ontwerpen: "grafmonument.ontwerpen", huidig: "grafmonument.huidig", lijstje: "grafmonument.lijstje", stap: "grafmonument.stap" };
+  const KEY = { ontwerpen: "grafmonument.ontwerpen", huidig: "grafmonument.huidig", lijstje: "grafmonument.lijstje", stap: "grafmonument.stap", bedrijf: "grafmonument.bedrijf" };
 
   const ICON = {
     star: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>',
@@ -57,6 +57,12 @@
       gegevens: { klant: "", telefoon: "", email: "", overledene: "", begraafplaats: "", graf: "enkel", tekst: "", maten: "", afspraken: "" },
       maten: {}, // alleen maten die met de hand zijn aangepast; de rest volgt uit de tekening (zie maten())
       letters: { kleur: "goud", type: "klassiek" },
+      versiering: {
+        symbool: null, symboolPlek: "boven", symboolMaat: 12,
+        foto: null, fotoMaat: "9x12", fotoPlek: "boven", fotoZw: false,
+        vaas: "", lantaarn: "", accMateriaal: "brons",
+      },
+      offerte: null, // { nummer, datum } zodra het ontwerp voor het eerst wordt afgedrukt
     };
   }
 
@@ -67,12 +73,26 @@
     o.steen = Object.assign({}, leeg.steen, o.steen);
     o.maten = Object.assign({}, o.maten);
     o.letters = Object.assign({}, leeg.letters, o.letters);
+    o.versiering = Object.assign({}, leeg.versiering, o.versiering);
+    if (o.offerte === undefined) o.offerte = null;
     return o;
   }
 
   let ontwerpen = store.get(KEY.ontwerpen, []).map(aanvullen);
   let ontwerp = ontwerpen.find((o) => o.id === store.get(KEY.huidig, null)) || nieuwOntwerp();
   let lijstje = Object.assign({ model: [], onderbouw: [] }, store.get(KEY.lijstje, {}));
+
+  /* Eigen bedrijfsgegevens voor op de offerte (alleen op deze iPad) */
+  const BEDRIJF_VELDEN = [
+    ["naam", "Bedrijfsnaam", "text", true], ["adres", "Straat en huisnummer"], ["plaats", "Postcode en plaats"],
+    ["telefoon", "Telefoon", "tel"], ["email", "E-mail", "email"],
+    ["website", "Website", "url"], ["kvk", "KvK-nummer"], ["btw", "Btw-nummer"], ["iban", "IBAN"],
+  ];
+  const bedrijf = Object.assign(
+    { naam: "", adres: "", plaats: "", telefoon: "", email: "", website: "", kvk: "", btw: "", iban: "", logo: null, geldig: 30, teller: null },
+    store.get(KEY.bedrijf, {}),
+  );
+  const heeftBedrijf = () => !!(bedrijf.naam.trim() || bedrijf.logo);
 
   const ui = {
     stap: STAPPEN.includes(store.get(KEY.stap, "")) ? store.get(KEY.stap, "") : "letterplaat",
@@ -86,7 +106,7 @@
   };
 
   function heeftInhoud(o) {
-    return !!(o.model || o.onderbouw || o.steen.letterplaat || o.steen.onderbouw ||
+    return !!(o.model || o.onderbouw || o.steen.letterplaat || o.steen.onderbouw || o.versiering.symbool || o.versiering.foto ||
       Object.entries(o.gegevens).some(([k, v]) => k !== "graf" && String(v).trim()));
   }
 
@@ -212,6 +232,16 @@
       steenPlaat: kleurVan(steenVoor("letterplaat")),
       steenOnder: kleurVan(steenVoor("onderbouw") || steenVoor("letterplaat")),
       tekst: { regels: ontwerp.gegevens.tekst.split("\n"), kleur: ontwerp.letters.kleur, type: ontwerp.letters.type },
+      versiering: versieringSpec(),
+    };
+  }
+  function versieringSpec(o = ontwerp) {
+    const v = o.versiering;
+    const [fotoB, fotoH] = (FOTO_MAAT[v.fotoMaat] ? v.fotoMaat : "9x12").split("x").map(Number);
+    return {
+      symbool: v.symbool, symboolPlek: v.symboolPlek, symboolMaat: +v.symboolMaat || 12,
+      foto: v.foto, fotoB, fotoH, fotoPlek: v.fotoPlek, fotoZw: !!v.fotoZw,
+      vaas: v.vaas, lantaarn: v.lantaarn, accMateriaal: v.accMateriaal,
     };
   }
 
@@ -588,6 +618,110 @@
   /* Overzicht */
   const LETTERKLEUR_NAAM = { goud: "Goud", zilver: "Zilver", wit: "Wit", zwart: "Zwart", brons: "Brons", zand: "Gezandstraald (geen kleur)" };
   const LETTERTYPE_NAAM = { klassiek: "Klassiek (met schreef)", modern: "Modern (strak)", sierlijk: "Sierlijk (schrijfletter)" };
+  const SYMBOOL_PLEK = { boven: "Boven de tekst", onder: "Onder de tekst", links: "Links van de tekst", rechts: "Rechts van de tekst", beide: "Links én rechts" };
+  const SYMBOOL_MAAT = { 8: "Klein · 8 cm", 12: "Middel · 12 cm", 16: "Groot · 16 cm", 22: "Heel groot · 22 cm" };
+  const FOTO_MAAT = { "7x9": "7 × 9 cm", "9x12": "9 × 12 cm", "11x15": "11 × 15 cm", "13x18": "13 × 18 cm" };
+  const FOTO_PLEK = { boven: "Boven de tekst", links: "Links van de tekst", rechts: "Rechts van de tekst" };
+  const ACC_PLEK = { "": "Geen", links: "Links", midden: "In het midden", rechts: "Rechts" };
+  const ACC_MATERIAAL = { brons: "Brons", rvs: "RVS", zwart: "Zwart gecoat", steen: "Zelfde steen" };
+  const opties = (namen, gekozen) => Object.entries(namen).map(([k, n]) => `<option value="${k}" ${k === String(gekozen) ? "selected" : ""}>${n}</option>`).join("");
+
+  /* Versiering: symbool en foto op de letterplaat, vaas en lantaarn op het graf */
+  function viewVersiering() {
+    const v = ontwerp.versiering;
+    const keuze = (key, namen, label, uit) => `<div class="field"><label for="f-${key}">${label}</label>
+      <select id="f-${key}" data-vers="${key}" ${uit ? "disabled" : ""}>${opties(namen, v[key])}</select></div>`;
+    const knop = (id, inhoud, naam, kort) => `<button class="sym ${(v.symbool || "") === id ? "on" : ""}" data-symbool="${id}" aria-pressed="${(v.symbool || "") === id}" aria-label="${esc(naam)}">${inhoud}<span>${esc(kort || naam)}</span></button>`;
+    return `
+      <section class="ov-card ov-vers full">
+        <h2>Versiering <span class="sub">symbool, foto, vaas en lantaarn</span></h2>
+        <div class="vers">
+          <div class="vers-deel vers-sym">
+            <h3>Symbool <small>ingehakt, in de kleur van de letters</small></h3>
+            <div class="sym-grid" role="group" aria-label="Symbool">
+              ${knop("", `<span class="sym-geen" aria-hidden="true">—</span>`, "Geen")}
+              ${Symbolen.lijst.map((s) => knop(s.id, Symbolen.svg(s.id), s.naam, s.kort)).join("")}
+            </div>
+            <div class="vers-rij">
+              ${keuze("symboolPlek", SYMBOOL_PLEK, "Plaats", !v.symbool)}
+              ${keuze("symboolMaat", SYMBOOL_MAAT, "Grootte", !v.symbool)}
+            </div>
+          </div>
+          <div class="vers-deel vers-foto">
+            <h3>Fotomedaillon</h3>
+            <div class="foto-kies">
+              <div class="foto-ovaal ${v.fotoZw ? "zw" : ""}">${v.foto ? `<img src="${v.foto}" alt="">` : `<span>Geen foto</span>`}</div>
+              <div class="foto-knoppen">
+                <label class="btn ${v.foto ? "" : "primary"}">${v.foto ? "Andere foto" : "Foto kiezen"}<input type="file" accept="image/*" id="foto-invoer" class="onzichtbaar"></label>
+                ${v.foto ? `<button class="btn" data-act="foto-weg">Weghalen</button>` : ""}
+              </div>
+            </div>
+            <div class="vers-onder">
+              ${keuze("fotoMaat", FOTO_MAAT, "Formaat", !v.foto)}
+              ${keuze("fotoPlek", FOTO_PLEK, "Plaats", !v.foto)}
+            </div>
+            <label class="check"><input type="checkbox" data-vers="fotoZw" ${v.fotoZw ? "checked" : ""} ${v.foto ? "" : "disabled"}> Zwart-wit</label>
+          </div>
+          <div class="vers-deel vers-acc">
+            <h3>Op het graf</h3>
+            ${keuze("vaas", ACC_PLEK, "Vaas")}
+            ${keuze("lantaarn", ACC_PLEK, "Lantaarn")}
+            ${keuze("accMateriaal", ACC_MATERIAAL, "Materiaal vaas en lantaarn", !v.vaas && !v.lantaarn)}
+          </div>
+        </div>
+      </section>`;
+  }
+  // tekst voor het afdrukvel en de samenvatting
+  function versieringRegels(o = ontwerp) {
+    const v = o.versiering;
+    const r = [];
+    if (v.symbool) r.push(["Symbool", `<span class="ps-sym">${Symbolen.svg(v.symbool)}</span>` + esc(Symbolen.naam(v.symbool)) + ` <span class="ps-sub">${esc(SYMBOOL_PLEK[v.symboolPlek].toLowerCase())} · ${+v.symboolMaat || 12} cm hoog</span>`]);
+    if (v.foto) r.push(["Fotomedaillon", esc(FOTO_MAAT[v.fotoMaat] || FOTO_MAAT["9x12"]) + ` <span class="ps-sub">${esc(FOTO_PLEK[v.fotoPlek].toLowerCase())}${v.fotoZw ? " · zwart-wit" : ""}</span>`]);
+    const mat = esc(ACC_MATERIAAL[v.accMateriaal] || "").replace(/ \(.*\)$/, "");
+    if (v.vaas && v.lantaarn) r.push(["Vaas en lantaarn", mat + ` <span class="ps-sub">vaas ${esc(ACC_PLEK[v.vaas].toLowerCase())} · lantaarn ${esc(ACC_PLEK[v.lantaarn].toLowerCase())}</span>`]);
+    else if (v.vaas) r.push(["Vaas", mat + ` <span class="ps-sub">${esc(ACC_PLEK[v.vaas].toLowerCase())}</span>`]);
+    else if (v.lantaarn) r.push(["Lantaarn", mat + ` <span class="ps-sub">${esc(ACC_PLEK[v.lantaarn].toLowerCase())}</span>`]);
+    return r;
+  }
+
+  /* Foto van de iPad (fotobibliotheek of camera) verkleinen: past ruim in de opslag. */
+  function leesFoto(bestand, max, soort = "image/jpeg") {
+    return new Promise((ok, fout) => {
+      const url = URL.createObjectURL(bestand);
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(im.naturalWidth * k));
+        c.height = Math.max(1, Math.round(im.naturalHeight * k));
+        const x = c.getContext("2d");
+        if (soort === "image/jpeg") {
+          x.fillStyle = "#fff";
+          x.fillRect(0, 0, c.width, c.height);
+        }
+        x.drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        ok(c.toDataURL(soort, 0.86));
+      };
+      im.onerror = () => {
+        URL.revokeObjectURL(url);
+        fout(new Error("geen afbeelding"));
+      };
+      im.src = url;
+    });
+  }
+  // na een andere keuze: alleen de versiering opnieuw tekenen (het 3D-voorbeeld blijft staan)
+  function versieringVeranderd() {
+    bewaar();
+    const kaart = $(".ov-vers");
+    if (kaart) {
+      const y = $("#view").scrollTop;
+      kaart.outerHTML = viewVersiering();
+      $("#view").scrollTop = y;
+    }
+    ververs3d(true);
+    renderPrint();
+  }
 
   function viewOverzicht() {
     const m = ontwerp.model && modelById.get(ontwerp.model);
@@ -601,7 +735,6 @@
       `<div class="field ${type === "textarea" || vol ? "full" : ""}"><label for="f-${key}">${label}</label>${type === "textarea"
         ? `<textarea id="f-${key}" data-veld="${key}" ${extra}>${esc(g[key])}</textarea>`
         : `<input id="f-${key}" data-veld="${key}" type="${type}" value="${esc(g[key])}" ${extra}>`}</div>`;
-    const opties = (namen, gekozen) => Object.entries(namen).map(([k, n]) => `<option value="${k}" ${k === gekozen ? "selected" : ""}>${n}</option>`).join("");
     return `
       <div class="overview">
         <section class="ov-card ov-3d full">
@@ -623,6 +756,8 @@
             </div>
           </div>
         </section>
+
+        ${viewVersiering()}
 
         <section class="ov-card ov-maten full">
           <h2>Maten <span class="sub">in centimeters</span></h2>
@@ -667,6 +802,8 @@
             <button class="btn primary" data-act="print">Afdrukken / PDF</button>
             <button class="btn" data-act="nieuw">Nieuw ontwerp</button>
           </div>
+          <p class="offerte-regel"><span id="offerte-regel">${offerteRegel()}</span>
+            <button class="link" data-act="bedrijf">${heeftBedrijf() ? "Bedrijfsgegevens" : "Eigen logo en bedrijfsgegevens op de offerte"}</button></p>
           <p class="privacy">Wordt automatisch bewaard, alleen op deze iPad. Laatst bewaard: <span id="laatst">${ontwerp.gewijzigd ? new Date(ontwerp.gewijzigd).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" }) : "nog niet"}</span>.</p>
         </section>
       </div>`;
@@ -828,10 +965,32 @@
     const rij = (k, v) => (v ? `<tr><th>${k}</th><td>${v}</td></tr>` : "");
     const staal = (st) => (st ? `<span class="ps-staal" style="background-image:url(${SteenTextuur.staal(kleurVan(st))})"></span>` : "");
     const grafTekst = (GRAF_NAAM[g.graf] || GRAF_NAAM.enkel) + " · " + w.graflengte + x + w.grafbreedte + " cm";
-    const dag = esc(datum(ontwerp.gewijzigd || ontwerp.aangemaakt));
-    const kop = (titel, onder) => `
-      <header class="ps-kop"><div><h1>${titel}</h1>${onder ? `<p>${onder}</p>` : ""}</div><div class="ps-datum">${dag}</div></header>`;
-    const voet = (nr) => `<footer class="ps-voet"><span>${g.overledene ? esc(g.overledene) + " · " : ""}Ontwerp grafmonument</span><span>Blad ${nr} van 2</span></footer>`;
+    const of = ontwerp.offerte;
+    const dag = esc(datum(of ? of.datum : ontwerp.gewijzigd || ontwerp.aangemaakt));
+    // offertegegevens rechts in de kop (blad 1 uitgebreid, blad 2 kort)
+    const meta = (uitgebreid) => of
+      ? uitgebreid
+        ? `<dl class="ps-meta"><dt>Offertenummer</dt><dd>${esc(of.nummer)}</dd><dt>Datum</dt><dd>${dag}</dd><dt>Geldig tot</dt><dd>${esc(datum(geldigTot()))}</dd></dl>`
+        : `<div class="ps-datum">Offerte ${esc(of.nummer)} · ${dag}</div>`
+      : `<div class="ps-datum">${dag}</div>`;
+    const kop = (titel, onder, uitgebreid) => `
+      <header class="ps-kop"><div><h1>${titel}</h1>${onder ? `<p>${onder}</p>` : ""}</div>${meta(uitgebreid)}</header>`;
+    const b = bedrijf;
+    const regel = (...delen) => delen.filter((x) => x && String(x).trim()).map(esc).join(" · ");
+    const briefhoofd = heeftBedrijf() ? `
+      <div class="ps-bedrijf">
+        ${b.logo ? `<img class="ps-logo" src="${b.logo}" alt="">` : "<span></span>"}
+        <div class="ps-afzender">
+          ${b.naam ? `<b>${esc(b.naam)}</b>` : ""}
+          ${regel(b.adres, b.plaats) ? `<span>${regel(b.adres, b.plaats)}</span>` : ""}
+          ${regel(b.telefoon, b.email) ? `<span>${regel(b.telefoon, b.email)}</span>` : ""}
+          ${b.website ? `<span>${esc(b.website)}</span>` : ""}
+        </div>
+      </div>` : "";
+    const voetLinks = heeftBedrijf()
+      ? regel(b.naam, b.kvk && "KvK " + b.kvk, b.btw && "btw " + b.btw, b.iban && "IBAN " + b.iban)
+      : (g.overledene ? esc(g.overledene) + " · " : "") + "Ontwerp grafmonument";
+    const voet = (nr) => `<footer class="ps-voet"><span>${voetLinks}</span><span>Blad ${nr} van 2</span></footer>`;
     const onderdelen = [m ? "Model " + esc(modelLabel(m)) : null, ontwerp.onderbouw === "geen" ? "geen onderbouw" : o ? "onderbouw " + esc(o.id) : null, esc(grafTekst)].filter(Boolean).join(" · ");
     const fotos = laatsteFoto && (m || o)
       ? `<div class="ps-fotos ${laatsteVoor ? "twee" : ""}">
@@ -841,8 +1000,9 @@
         <p class="ps-noot">Voorbeeld in kleur. Natuursteen verschilt per blok: kleur en tekening zijn een indicatie.</p>`
       : "";
     const blad1 = `
-      <section class="ps-blad">
-        ${kop("Ontwerp grafmonument", g.overledene ? "Voor " + esc(g.overledene) : "")}
+      <section class="ps-blad ${briefhoofd ? "met-bedrijf" : ""}">
+        ${briefhoofd}
+        ${kop(of ? "Offerte grafmonument" : "Ontwerp grafmonument", g.overledene ? "Voor " + esc(g.overledene) : "", true)}
         ${fotos}
         <div class="ps-twee">
           <table class="ps-table">
@@ -861,6 +1021,7 @@
             ${rij("Onderbouw", ontwerp.onderbouw === "geen" ? "Geen" : o ? "Nummer " + esc(o.id) : "")}
             ${rij("Steen onderbouw", tweeStenen ? staal(ob) + esc(ob.naam) + ` <span class="ps-sub">${esc(ob.land)}</span>` : "")}
             ${rij("Letters", esc(LETTERKLEUR_NAAM[ontwerp.letters.kleur] + " · " + LETTERTYPE_NAAM[ontwerp.letters.type].toLowerCase()))}
+            ${versieringRegels().map(([k, v]) => rij(k, v)).join("")}
             ${rij("Totale hoogte", m ? w.totaal + " cm boven de grond" : "")}
           </table>
         </div>
@@ -972,7 +1133,7 @@
     const rows = ontwerpen.map((o) => {
       const m = o.model && modelById.get(o.model);
       const lp = steenVoor("letterplaat", o);
-      const delen = [m ? "Model " + modelLabel(m) : null, o.onderbouw === "geen" ? "geen onderbouw" : o.onderbouw ? "onderbouw " + o.onderbouw : null, lp ? lp.naam : null].filter(Boolean);
+      const delen = [o.offerte ? "offerte " + o.offerte.nummer : null, m ? "Model " + modelLabel(m) : null, o.onderbouw === "geen" ? "geen onderbouw" : o.onderbouw ? "onderbouw " + o.onderbouw : null, lp ? lp.naam : null].filter(Boolean);
       return `
         <li class="${o.id === ontwerp.id ? "current" : ""}" data-id="${o.id}">
           <span class="sum-thumb">${m ? `<img src="${m.img}" alt="">` : "+"}</span>
@@ -990,6 +1151,80 @@
         <p class="privacy">Ontwerpen worden automatisch bewaard, alleen op deze iPad (in Safari). Ze verdwijnen als je de websitegegevens van Safari wist.</p>
       </div>`;
     dlg.hidden = false;
+  }
+
+  /* ---------- Bedrijfsgegevens en offertenummer ---------- */
+  function volgendNummer() {
+    const jaar = new Date().getFullYear();
+    const t = bedrijf.teller && bedrijf.teller.jaar === jaar ? bedrijf.teller : { jaar, nr: 1 };
+    return { jaar, nr: Math.max(1, Math.round(+t.nr) || 1) };
+  }
+  // bij afdrukken: het ontwerp krijgt (eenmalig) een offertenummer; de datum is die van de laatste afdruk
+  function offerteKlaar() {
+    if (!heeftInhoud(ontwerp)) return;
+    const nu = new Date();
+    if (!ontwerp.offerte) {
+      const t = volgendNummer();
+      ontwerp.offerte = { nummer: `${t.jaar}-${String(t.nr).padStart(3, "0")}`, datum: nu.toISOString() };
+      bedrijf.teller = { jaar: t.jaar, nr: t.nr + 1 };
+      store.set(KEY.bedrijf, bedrijf);
+    } else {
+      ontwerp.offerte.datum = nu.toISOString();
+    }
+    bewaar();
+    const r = $("#offerte-regel");
+    if (r) r.innerHTML = offerteRegel();
+  }
+  function geldigTot(o = ontwerp) {
+    const d = new Date(o.offerte.datum);
+    d.setDate(d.getDate() + (Math.round(+bedrijf.geldig) || 30));
+    return d.toISOString();
+  }
+  function offerteRegel() {
+    return ontwerp.offerte
+      ? `Offerte <b>${esc(ontwerp.offerte.nummer)}</b> · ${esc(datum(ontwerp.offerte.datum))} · geldig tot ${esc(datum(geldigTot()))}`
+      : `Bij afdrukken krijgt dit ontwerp offertenummer <b>${volgendNummer().jaar}-${String(volgendNummer().nr).padStart(3, "0")}</b>.`;
+  }
+
+  function openBedrijf() {
+    const veld = ([k, label, type = "text", vol]) => `<div class="field ${vol ? "full" : ""}"><label for="b-${k}">${label}</label>
+      <input id="b-${k}" type="${type}" data-bedrijf="${k}" value="${esc(bedrijf[k])}" ${type === "email" || type === "url" ? 'autocapitalize="off"' : ""}></div>`;
+    const t = volgendNummer();
+    const dlg = $("#dialog");
+    dlg.innerHTML = `
+      <div class="dlg dlg-bedrijf" role="dialog" aria-modal="true" aria-label="Bedrijfsgegevens">
+        <header><h2>Bedrijfsgegevens</h2><button class="btn primary" data-act="dlg-sluit">Klaar</button></header>
+        <p class="privacy dlg-uitleg">Deze gegevens staan boven- en onderaan op elke offerte. Ze worden alleen op deze iPad bewaard.</p>
+        <div class="bedrijf-logo">
+          <div class="logo-vak">${bedrijf.logo ? `<img src="${bedrijf.logo}" alt="Logo">` : `<span>Geen logo</span>`}</div>
+          <div class="foto-knoppen">
+            <label class="btn">${bedrijf.logo ? "Ander logo" : "Logo kiezen"}<input type="file" accept="image/*" id="logo-invoer" class="onzichtbaar"></label>
+            ${bedrijf.logo ? `<button class="btn" data-act="logo-weg">Weghalen</button>` : ""}
+          </div>
+        </div>
+        <div class="fields">${BEDRIJF_VELDEN.map(veld).join("")}</div>
+        <h3 class="dlg-sub">Offerte</h3>
+        <div class="fields">
+          <div class="field"><label for="b-geldig">Geldig (dagen)</label>
+            <input id="b-geldig" type="number" inputmode="numeric" min="1" max="365" data-bedrijf="geldig" value="${esc(bedrijf.geldig)}"></div>
+          <div class="field"><label for="b-teller">Volgend offertenummer</label>
+            <div class="nummer-veld"><span>${t.jaar}-</span><input id="b-teller" type="number" inputmode="numeric" min="1" max="99999" data-bedrijf="teller" value="${t.nr}"></div></div>
+        </div>
+        <p class="privacy">Elk ontwerp krijgt bij de eerste keer afdrukken een eigen nummer. Het telt per jaar op en begint in januari weer bij 1.</p>
+      </div>`;
+    dlg.hidden = false;
+  }
+  let bedrijfTimer;
+  function bewaarBedrijf(direct) {
+    clearTimeout(bedrijfTimer);
+    const doe = () => {
+      store.set(KEY.bedrijf, bedrijf);
+      renderPrint();
+      const r = $("#offerte-regel");
+      if (r) r.innerHTML = offerteRegel();
+    };
+    if (direct) doe();
+    else bedrijfTimer = setTimeout(doe, 300);
   }
 
   function sluitDialog() {
@@ -1042,7 +1277,7 @@
   }
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-act],[data-goto],[data-step],[data-serie],[data-land],[data-doel],[data-kijk],[data-graf]");
+    const t = e.target.closest("[data-act],[data-goto],[data-step],[data-serie],[data-land],[data-doel],[data-kijk],[data-graf],[data-symbool]");
     if (!t) {
       if (e.target.id === "lightbox") { ui.lightbox = null; renderLightbox(); }
       if (e.target.id === "dialog") sluitDialog();
@@ -1053,6 +1288,10 @@
       return;
     }
     if (t.dataset.graf) return kiesGraf(t.dataset.graf);
+    if (t.hasAttribute("data-symbool")) {
+      ontwerp.versiering.symbool = t.dataset.symbool || null;
+      return versieringVeranderd();
+    }
     if (t.dataset.step) return gaNaar(t.dataset.step);
     if (t.dataset.goto) {
       sluitDialog();
@@ -1133,9 +1372,18 @@
         break;
       }
       case "print":
+        offerteKlaar();
         foto3d();
         renderPrint();
         window.print();
+        break;
+      case "bedrijf":
+        openBedrijf();
+        break;
+      case "logo-weg":
+        bedrijf.logo = null;
+        bewaarBedrijf(true);
+        openBedrijf();
         break;
       case "maten-standaard":
         ontwerp.maten = {};
@@ -1150,6 +1398,10 @@
         break;
       case "grafmaat":
         openGrafmaat();
+        break;
+      case "foto-weg":
+        ontwerp.versiering.foto = null;
+        versieringVeranderd();
         break;
       case "ontwerp-open": {
         const oid = t.closest("li").dataset.id;
@@ -1188,6 +1440,7 @@
 
   $("#btn-nieuw").addEventListener("click", nieuw);
   $("#btn-ontwerpen").addEventListener("click", openOntwerpen);
+  $("#btn-bedrijf").addEventListener("click", openBedrijf);
 
   let veldTimer;
   document.addEventListener("input", (e) => {
@@ -1228,6 +1481,12 @@
         renderPrint();
       }, 300);
       ververs3d();
+    } else if (t.dataset.bedrijf) {
+      const k = t.dataset.bedrijf;
+      if (k === "teller") bedrijf.teller = { jaar: new Date().getFullYear(), nr: Math.max(1, parseInt(t.value, 10) || 1) };
+      else if (k === "geldig") bedrijf.geldig = Math.min(365, Math.max(1, parseInt(t.value, 10) || 30));
+      else bedrijf[k] = t.value;
+      bewaarBedrijf();
     } else if (t.dataset.veld) {
       ontwerp.gegevens[t.dataset.veld] = t.value;
       if (t.dataset.veld === "tekst") ververs3d();
@@ -1254,6 +1513,29 @@
       // grafmaat volgt de soort graf, tenzij met de hand ingevuld
       bewaar();
       grafVeranderd();
+    } else if (t.id === "logo-invoer") {
+      const bestand = t.files && t.files[0];
+      if (!bestand) return;
+      leesFoto(bestand, 600, "image/png")
+        .then((url) => {
+          bedrijf.logo = url;
+          bewaarBedrijf(true);
+          openBedrijf();
+        })
+        .catch(() => toast("Dit logo kan niet worden geopend."));
+    } else if (t.id === "foto-invoer") {
+      const bestand = t.files && t.files[0];
+      if (!bestand) return;
+      leesFoto(bestand, 640)
+        .then((url) => {
+          ontwerp.versiering.foto = url;
+          versieringVeranderd();
+        })
+        .catch(() => toast("Deze foto kan niet worden geopend."));
+    } else if (t.dataset.vers) {
+      const k = t.dataset.vers;
+      ontwerp.versiering[k] = t.type === "checkbox" ? t.checked : k === "symboolMaat" ? +t.value : t.value;
+      versieringVeranderd();
     } else if (t.dataset.letter) {
       ontwerp.letters[t.dataset.letter] = t.value;
       bewaar();
@@ -1302,6 +1584,7 @@
   document.addEventListener("selectstart", (e) => { if (!invulveld(e.target)) e.preventDefault(); });
 
   window.addEventListener("beforeprint", () => {
+    offerteKlaar();
     foto3d();
     renderPrint();
   });

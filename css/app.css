@@ -267,6 +267,53 @@ h1.view-title { font-size: 24px; margin: 4px 2px 4px; letter-spacing: -.01em; }
 .v3d-tekst .field.full { grid-column: auto; }
 .letters { display: grid; gap: 12px; }
 
+/* Versiering: symbool, fotomedaillon, vaas en lantaarn */
+.vers { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 0.85fr); gap: 24px; align-items: start; }
+.vers-deel h3 { margin: 0 0 10px; font-size: 15px; }
+.vers-deel h3 small { font-weight: 500; color: var(--muted); margin-left: 4px; }
+.vers-deel > .field + .field { margin-top: 10px; }
+.vers-rij { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 12px; }
+.vers-onder { display: grid; gap: 10px; margin-top: 14px; }
+.field select:disabled { opacity: .5; }
+.sym-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.sym {
+  display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 66px; padding: 8px 2px 6px;
+  border-radius: 10px; border: 1px solid var(--line); background: #fdfcfb; color: var(--ink);
+}
+.sym svg { width: 30px; height: 30px; }
+.sym span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--muted); }
+.sym .sym-geen { font-size: 22px; line-height: 30px; color: var(--muted); }
+.sym.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.sym.on svg, .sym.on span { color: var(--accent); }
+.foto-kies { display: flex; align-items: center; gap: 16px; }
+.foto-ovaal {
+  flex: none; display: grid; place-items: center; width: 84px; height: 112px; overflow: hidden; border-radius: 50%;
+  border: 3px solid #cfa960; background: #ebe6df; color: var(--muted); font-size: 12px; font-weight: 600; text-align: center;
+}
+.foto-ovaal img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+.foto-ovaal.zw img { filter: grayscale(1); }
+.foto-knoppen { display: grid; gap: 8px; }
+.foto-knoppen label.btn { position: relative; overflow: hidden; }
+.onzichtbaar { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.vers-foto .check { margin-top: 4px; }
+.offerte-regel { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.offerte-regel b { color: var(--ink); }
+.offerte-regel .link { display: inline-block; margin-left: 4px; font-size: 14px; min-height: 32px; }
+.btn.icoon { padding: 0 12px; }
+
+/* Bedrijfsgegevens */
+.dlg-bedrijf { width: min(680px, 100%); }
+.dlg-uitleg { margin: -4px 0 14px; }
+.bedrijf-logo { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.logo-vak {
+  display: grid; place-items: center; width: 180px; height: 90px; overflow: hidden; border-radius: 12px;
+  border: 1px dashed var(--line); background: #fff; color: var(--muted); font-size: 13px; font-weight: 600;
+}
+.logo-vak img { max-width: 92%; max-height: 86%; object-fit: contain; }
+.dlg-sub { margin: 20px 0 10px; font-size: 17px; }
+.nummer-veld { display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 600; }
+.nummer-veld input { flex: 1; min-width: 0; }
+
 /* Maten */
 .maten { display: grid; gap: 16px; }
 .schetsen { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 0.85fr); gap: 16px; align-items: end; }
@@ -403,6 +450,11 @@ h1.view-title { font-size: 24px; margin: 4px 2px 4px; letter-spacing: -.01em; }
   .sum-text b { font-size: 14px; }
   .sum-text span { font-size: 12px; }
   .overview { grid-template-columns: 1fr; }
+  .vers { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  .vers-sym { grid-column: 1 / -1; }
+}
+@media (max-width: 800px) {
+  #btn-bedrijf { display: none; } /* te krap; de bedrijfsgegevens zitten ook in het overzicht */
 }
 @media (max-width: 760px) {
   .step .txt { display: none; }
@@ -410,6 +462,7 @@ h1.view-title { font-size: 24px; margin: 4px 2px 4px; letter-spacing: -.01em; }
   .sum-next { grid-column: 1 / -1; }
   .fields { grid-template-columns: 1fr; }
   .v3d-tekst { grid-template-columns: 1fr; }
+  .vers { grid-template-columns: 1fr; }
   .maatvelden { grid-template-columns: 1fr; }
   .schetsen { grid-template-columns: 1fr 1fr; }
 }
@@ -432,25 +485,34 @@ h1.view-title { font-size: 24px; margin: 4px 2px 4px; letter-spacing: -.01em; }
   .ps-kop h1 { font-size: 19pt; margin: 0; line-height: 1.1; }
   .ps-kop p { margin: 1.5mm 0 0; color: #555; font-size: 10.5pt; }
   .ps-datum { color: #555; white-space: nowrap; }
+  .ps-bedrijf { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; margin-bottom: 3mm; }
+  .ps-logo { display: block; max-width: 62mm; max-height: 19mm; object-fit: contain; object-position: left top; }
+  .ps-afzender { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-size: 9pt; line-height: 1.4; color: #444; }
+  .ps-afzender b { font-size: 11pt; color: #1d1b19; }
+  .ps-meta { display: grid; grid-template-columns: auto auto; gap: .5mm 4mm; margin: 0; font-size: 9pt; }
+  .ps-meta dt { color: #666; }
+  .ps-meta dd { margin: 0; font-weight: 700; text-align: right; white-space: nowrap; }
+  .ps-blad.met-bedrijf .ps-fotos img { height: 58mm; }
+  .ps-sym svg { width: 4.5mm; height: 4.5mm; margin-right: 1.2mm; vertical-align: -1mm; }
   .ps-fotos { display: grid; gap: 3mm; }
   .ps-fotos.twee { grid-template-columns: 1.55fr 1fr; }
   .ps-fotos figure { margin: 0; }
   .ps-fotos img { display: block; width: 100%; height: 72mm; object-fit: cover; border-radius: 2.5mm; }
   .ps-noot { margin: 1.5mm 0 4mm; font-size: 8.5pt; color: #666; }
-  .ps-twee { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-bottom: 2mm; }
+  .ps-twee { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-bottom: 2mm; align-items: start; }
   .ps-table { width: 100%; border-collapse: collapse; break-inside: avoid; }
   .ps-table caption { text-align: left; font-weight: 700; font-size: 11pt; padding-bottom: 1.5mm; }
-  .ps-table th, .ps-table td { text-align: left; padding: 1.6mm 1.5mm; border-bottom: 0.3mm solid #ddd; vertical-align: top; }
+  .ps-table th, .ps-table td { text-align: left; padding: 1.3mm 1.5mm; border-bottom: 0.3mm solid #ddd; vertical-align: top; }
   .ps-table th { width: 40%; color: #555; font-weight: 600; }
   .ps-sub { color: #777; font-size: 8.5pt; white-space: nowrap; }
   .ps-staal { display: inline-block; width: 7mm; height: 4.5mm; margin-right: 1.5mm; vertical-align: -1mm; border-radius: 1mm; background-size: cover; background-position: center; box-shadow: inset 0 0 0 0.2mm rgba(0,0,0,.25); }
   .ps-block { break-inside: avoid; }
   .ps-block h2 { font-size: 11pt; margin: 3.5mm 0 1.5mm; }
   .ps-block .pre { white-space: pre-wrap; border: 0.3mm solid #ccc; border-radius: 1.5mm; padding: 2.5mm 3mm; min-height: 14mm; }
-  .ps-akkoord { display: grid; grid-template-columns: 1fr 0.7fr 1.3fr; gap: 6mm; margin-top: 7mm; break-inside: avoid; }
-  .ps-akkoord div { height: 14mm; border-bottom: 0.3mm solid #555; display: flex; align-items: flex-end; }
+  .ps-akkoord { display: grid; grid-template-columns: 1fr 0.7fr 1.3fr; gap: 6mm; margin-top: 6mm; break-inside: avoid; }
+  .ps-akkoord div { height: 12mm; border-bottom: 0.3mm solid #555; display: flex; align-items: flex-end; }
   .ps-akkoord span { transform: translateY(5mm); font-size: 8.5pt; color: #555; }
-  .ps-voet { margin-top: auto; padding-top: 8mm; display: flex; justify-content: space-between; font-size: 8pt; color: #888; }
+  .ps-voet { margin-top: auto; padding-top: 6mm; display: flex; justify-content: space-between; font-size: 8pt; color: #888; }
   /* werktekening */
   .ps-tekeningen { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 8mm; align-items: start; }
   .ps-schets { margin: 0; text-align: center; break-inside: avoid; }

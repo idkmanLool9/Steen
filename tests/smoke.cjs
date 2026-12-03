@@ -129,6 +129,50 @@ async function main() {
   await page.selectOption("#f-lettertype", "modern");
   assert.deepStrictEqual(await page.evaluate(() => self.__grafmonument.ontwerp.letters), { kleur: "zilver", type: "modern" });
 
+  // versiering: symbool en foto op de steen, vaas en lantaarn op het graf
+  const foto = path.join(ROOT, global.CATALOGUS.voorbeelden[0].img);
+  assert.strictEqual(await page.locator(".sym-grid .sym").count(), 20, "19 symbolen + geen");
+  assert.ok(await page.locator("#f-symboolPlek").isDisabled(), "plaats pas te kiezen met een symbool");
+  await page.click('[data-symbool="duif"]');
+  assert.ok(await page.locator('[data-symbool="duif"]').evaluate((e) => e.classList.contains("on")));
+  await page.selectOption("#f-symboolPlek", "beide");
+  await page.selectOption("#f-symboolMaat", "16");
+  await page.setInputFiles("#foto-invoer", foto);
+  await page.waitForSelector(".foto-ovaal img");
+  await page.selectOption("#f-fotoPlek", "links");
+  await page.selectOption("#f-vaas", "links");
+  await page.selectOption("#f-lantaarn", "rechts");
+  await page.selectOption("#f-accMateriaal", "rvs");
+  const vs = await page.evaluate(() => self.__grafmonument.ontwerp.versiering);
+  assert.strictEqual(vs.symbool, "duif");
+  assert.strictEqual(vs.symboolPlek, "beide");
+  assert.strictEqual(vs.symboolMaat, 16);
+  assert.match(vs.foto, /^data:image\/jpeg;base64,/, "foto verkleind als JPEG bewaard");
+  assert.ok(vs.foto.length < 200000, "foto past ruim in de opslag");
+  assert.deepStrictEqual([vs.fotoPlek, vs.vaas, vs.lantaarn, vs.accMateriaal], ["links", "links", "rechts", "rvs"]);
+  // vaas (draaivorm) en lantaarn (met kaars) staan in het 3D-voorbeeld
+  await page.waitForFunction(() => {
+    const tel = {};
+    self.__grafmonument.voorbeeld.scene.traverse((x) => { if (x.geometry) tel[x.geometry.type] = (tel[x.geometry.type] || 0) + 1; });
+    return tel.LatheGeometry === 1 && tel.ConeGeometry === 1;
+  }, null, { timeout: 15000 });
+  await page.locator(".ov-vers").scrollIntoViewIfNeeded();
+  await shot(page, "6d-versiering");
+
+  // bedrijfsgegevens met logo
+  await page.click("#btn-bedrijf");
+  await page.waitForSelector(".dlg-bedrijf");
+  await page.fill("#b-naam", "Natuursteen Voorbeeld");
+  await page.fill("#b-kvk", "12345678");
+  await page.setInputFiles("#logo-invoer", foto);
+  await page.waitForSelector(".logo-vak img");
+  await shot(page, "6e-bedrijf");
+  await page.click(".dlg-bedrijf [data-act=dlg-sluit]");
+  const bedrijf = await page.evaluate(() => JSON.parse(localStorage.getItem("grafmonument.bedrijf")));
+  assert.strictEqual(bedrijf.naam, "Natuursteen Voorbeeld");
+  assert.match(bedrijf.logo, /^data:image\/png;base64,/);
+  assert.strictEqual(await page.evaluate(() => self.__grafmonument.ontwerp.offerte), null, "nog geen offertenummer");
+
   // maten: standaard bij een dubbel graf, en zelf aanpassen
   await page.selectOption("#f-graf", "dubbel");
   await page.waitForSelector('[data-maat="grafbreedte"]');
@@ -158,6 +202,14 @@ async function main() {
   assert.strictEqual(await page.locator("#print-sheet .ps-fotos img").count(), 2, "3D-foto's op de afdruk (schuin en voorkant)");
   assert.strictEqual(await page.locator("#print-sheet .ps-schets svg").count(), 3, "voor-, zij- en bovenaanzicht");
   assert.ok((await page.textContent("#print-sheet")).includes("Blad 2 van 2"));
+  // offertenummer, geldigheid en bedrijfsgegevens
+  const offerte = await page.evaluate(() => self.__grafmonument.ontwerp.offerte);
+  assert.match(offerte.nummer, /^\d{4}-001$/, "eerste offertenummer van het jaar");
+  const blad = await page.textContent("#print-sheet");
+  for (const t of ["Offerte grafmonument", offerte.nummer, "Geldig tot", "Natuursteen Voorbeeld", "KvK 12345678", "Duif", "Fotomedaillon", "Vaas en lantaarn"]) {
+    assert.ok(blad.includes(t), "op de afdruk: " + t);
+  }
+  assert.strictEqual(await page.locator("#print-sheet .ps-logo").count(), 1, "logo op de afdruk");
   await page.emulateMedia({ media: "screen" });
 
   // bewaard na herladen
@@ -166,6 +218,10 @@ async function main() {
   assert.strictEqual(await page.inputValue("#f-overledene"), "J. de Vries");
   assert.strictEqual(await page.inputValue("#f-graf"), "dubbel");
   assert.strictEqual(await page.inputValue('[data-maat="plaatHoogte"]'), String(plaatH + 10), "eigen maat bewaard");
+  assert.strictEqual(await page.evaluate(() => self.__grafmonument.ontwerp.versiering.symbool), "duif", "versiering bewaard");
+  assert.strictEqual(await page.evaluate(() => self.__grafmonument.ontwerp.offerte.nummer), offerte.nummer, "nummer blijft bij het ontwerp");
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+  assert.strictEqual(await page.evaluate(() => self.__grafmonument.ontwerp.offerte.nummer), offerte.nummer, "opnieuw afdrukken: zelfde nummer");
   await page.click("[data-act=maten-standaard]");
   assert.strictEqual(await page.inputValue('[data-maat="plaatHoogte"]'), String(plaatH));
 

@@ -16,10 +16,11 @@
  * Spiegelingen komen uit een echte fotostudio (vendor/studio.hdr, Poly Haven, CC0).
  */
 import {
-  Box3, CanvasTexture, DirectionalLight, EquirectangularReflectionMapping, ExtrudeGeometry, Group, HDRLoader,
-  LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, NeutralToneMapping,
-  OrbitControls, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, RepeatWrapping, RoomEnvironment, Scene,
-  ShadowMaterial, Shape, ShapeGeometry, Path, SRGBColorSpace, Sphere, Vector3, WebGLRenderer,
+  Box3, CanvasTexture, ConeGeometry, CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, ExtrudeGeometry,
+  Group, HDRLoader, LatheGeometry, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
+  MeshStandardMaterial, NeutralToneMapping, OrbitControls, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator,
+  RepeatWrapping, RoomEnvironment, Scene, ShadowMaterial, Shape, ShapeGeometry, Path, SphereGeometry, SRGBColorSpace,
+  Sphere, Vector2, Vector3, WebGLRenderer,
 } from "../vendor/three.min.js";
 
 const TEGEL = 40; // een steentextuur beslaat 40 × 40 cm
@@ -55,6 +56,27 @@ function laadPlaatje(src) {
   }
   return plaatjes.get(src);
 }
+
+// de foto voor het medaillon (een dataURL): alleen de laatste bewaren
+let fotoCache = { src: null, p: null };
+function laadFoto(src) {
+  if (fotoCache.src !== src) {
+    fotoCache = { src, p: new Promise((ok, fout) => {
+      const im = new Image();
+      im.onload = () => ok(im);
+      im.onerror = fout;
+      im.src = src;
+    }) };
+  }
+  return fotoCache.p;
+}
+
+// vaas en lantaarn
+const ACCESSOIRE = {
+  brons: { color: "#6f5232", metalness: 1, roughness: 0.42 },
+  rvs: { color: "#c4c7ca", metalness: 1, roughness: 0.2 },
+  zwart: { color: "#1c1c1c", metalness: 0.25, roughness: 0.42 },
+};
 
 function doek(w, h) {
   const c = document.createElement("canvas");
@@ -192,8 +214,10 @@ export function maakVoorbeeld() {
     if (spec.plaat) {
       try {
         const im = await laadPlaatje(spec.plaat.img);
+        const v = spec.versiering;
+        const fotoIm = v && v.foto ? await laadFoto(v.foto).catch(() => null) : null;
         if (nr !== bouwNr) return;
-        front = voorkant(spec, im);
+        front = voorkant(spec, im, fotoIm);
       } catch (e) {
         front = null;
       }
@@ -280,11 +304,108 @@ export function maakVoorbeeld() {
       maat.plaatH = 60;
     }
     if (!spec.onderbouw) lang = Math.max(m.sokkelD, 60);
+    accessoires(g, spec, lpMat);
     maat.breed = Math.max(breed, m.sokkelB);
     maat.lang = lang;
     maat.hoog = Math.max(hoog, m.obH || 0);
     maat.doos = new Box3().setFromObject(g);
     g.add(contactSchaduw(maat.doos));
+    return g;
+  }
+
+  /* Vaas en lantaarn: voor de steen op het graf, links, rechts of in het midden. */
+  function accessoires(g, spec, steenMat) {
+    const v = spec.versiering || {};
+    const m = spec.maten;
+    const lijst = [];
+    if (v.vaas) lijst.push(["vaas", v.vaas]);
+    if (v.lantaarn) lijst.push(["lantaarn", v.lantaarn]);
+    if (!lijst.length) return;
+    const mat = v.accMateriaal === "steen" ? steenMat : accMateriaal(v.accMateriaal);
+    const plaatB = spec.plaat ? m.plaatB : m.sokkelB * 0.8;
+    const zij = Math.max(0, Math.min(m.B / 2 - 10, Math.max(18, plaatB / 2 - 8)));
+    const z = m.sokkelD + 11;
+    const xs = { links: -zij, midden: 0, rechts: zij };
+    const samen = lijst.length === 2 && lijst[0][1] === lijst[1][1];
+    lijst.forEach(([soort, plek], i) => {
+      let x = xs[plek] || 0;
+      // allebei op dezelfde plek: naast elkaar, naar het midden toe
+      if (samen) x += plek === "midden" ? (i ? 9 : -9) : (plek === "links" ? 1 : -1) * (i ? 17 : 0);
+      const obj = soort === "vaas" ? maakVaas(mat) : maakLantaarn(mat);
+      obj.position.set(x, hoogteOp(spec, x, z), z);
+      g.add(obj);
+    });
+  }
+  // hoogte van wat er op plek (x, z) ligt: sokkel, onderbouw, grind of de grond
+  function hoogteOp(spec, x, z) {
+    const m = spec.maten, ob = spec.onderbouw;
+    if (z < m.sokkelD && Math.abs(x) < m.sokkelB / 2) return m.sokkelH;
+    if (!ob) return 0;
+    const u = (x / m.B) * 1000 + 500, w = (z / m.L) * ob.lengte;
+    let h = 0;
+    ob.vormen.forEach((vm) => {
+      if (binnen(vm.rand, u, w)) h = vm.gaten.some((gat) => binnen(gat, u, w)) ? Math.max(0.5, m.obH - 3) : m.obH;
+    });
+    return h;
+  }
+  function accMateriaal(soort) {
+    const key = "acc-" + soort;
+    if (!matCache.has(key)) {
+      const a = ACCESSOIRE[soort] || ACCESSOIRE.brons;
+      matCache.set(key, new MeshPhysicalMaterial(Object.assign({ clearcoat: soort === "zwart" ? 0.5 : 0, clearcoatRoughness: 0.25 }, a)));
+    }
+    return matCache.get(key);
+  }
+  function vast(key, maak) {
+    if (!matCache.has(key)) matCache.set(key, maak());
+    return matCache.get(key);
+  }
+  // klassieke grafvaas (± 24 cm hoog): voet, smalle hals, kelk
+  function maakVaas(mat) {
+    const profiel = [[0, 0], [5.4, 0], [5.7, 0.5], [5.4, 1.3], [3.4, 2.2], [2.6, 3.6], [2.6, 5.5], [3.4, 8], [4.6, 11.5],
+      [5.5, 15.5], [6, 19.5], [6.4, 22.4], [6.8, 23.2], [6.5, 23.7], [6, 23.2], [5.6, 21], [5.1, 16], [4, 11], [0, 10.5]];
+    const geo = new LatheGeometry(profiel.map(([r, y]) => new Vector2(r, y)), 48);
+    cmUv(geo, 40, 24);
+    const g = new Group();
+    g.add(stuk(geo, mat));
+    return g;
+  }
+  // grafmonument-lantaarn (± 32 cm hoog) met glas en een kaars
+  function maakLantaarn(mat) {
+    const g = new Group();
+    const B = 13;
+    g.add(doos(B, 1.4, B, mat));
+    const kap = doos(B, 1.2, B, mat);
+    kap.position.y = 23;
+    g.add(kap);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const st = doos(1.2, 21.6, 1.2, mat);
+      st.position.set(sx * (B / 2 - 0.8), 1.4, sz * (B / 2 - 0.8));
+      g.add(st);
+    }
+    const dakGeo = new ConeGeometry(B * 0.74, 6.5, 4, 1);
+    cmUv(dakGeo, 40, 7);
+    const dak = stuk(dakGeo, mat);
+    dak.rotation.y = Math.PI / 4;
+    dak.position.y = 24.2 + 3.25;
+    g.add(dak);
+    const knop = stuk(new SphereGeometry(1.1, 20, 12), mat);
+    knop.position.y = 24.2 + 6.5 + 0.5;
+    g.add(knop);
+    const glas = new Mesh(new CylinderGeometry(1, 1, 1, 4, 1, true), vast("glas", () => new MeshPhysicalMaterial({
+      color: "#ffffff", metalness: 0, roughness: 0.05, transparent: true, opacity: 0.16, clearcoat: 1, depthWrite: false, side: 2,
+    })));
+    glas.scale.set((B - 1.6) / Math.SQRT2, 21.6, (B - 1.6) / Math.SQRT2);
+    glas.rotation.y = Math.PI / 4;
+    glas.position.y = 1.4 + 10.8;
+    g.add(glas);
+    const kaars = stuk(new CylinderGeometry(2.4, 2.4, 8, 28), vast("was", () => new MeshStandardMaterial({ color: "#efe9dc", roughness: 0.55 })));
+    kaars.position.y = 1.4 + 4;
+    g.add(kaars);
+    const vlam = new Mesh(new SphereGeometry(0.6, 16, 10), vast("vlam", () => new MeshBasicMaterial({ color: "#ffcf73" })));
+    vlam.scale.set(1, 2, 1);
+    vlam.position.y = 1.4 + 8 + 1.4;
+    g.add(vlam);
     return g;
   }
 
@@ -316,10 +437,10 @@ export function maakVoorbeeld() {
   }
 
   /* De voorkant van de letterplaat als drie plaatjes:
-   *  kleur  — steen, gezandstraalde delen uit de tekening, letters
+   *  kleur  — steen, gezandstraalde delen uit de tekening, letters, symbool en foto
    *  eig    — R = gepolijst (1) of niet (0), G = ruwheid, B = metaal (verguld/verzilverd)
-   *  nrm    — normal map: ingehakte letters en lijnen (V-groef) */
-  function voorkant(spec, im) {
+   *  nrm    — normal map: ingehakte letters en lijnen (V-groef), opliggend fotomedaillon */
+  function voorkant(spec, im, fotoIm) {
     const p = spec.plaat;
     let minX = Infinity, maxX = -Infinity, maxY = 0;
     p.vormen.forEach((vm) => vm.rand.forEach(([u, v]) => {
@@ -350,12 +471,46 @@ export function maakVoorbeeld() {
     const by = (maxY - p.basis * p.schaal * p.ky) * pc;
     mctx.drawImage(detailMasker(im), bx, by, im.naturalWidth * ax, im.naturalHeight * ay);
     const D = alfa(mctx, cw, ch);
-    let L = null;
-    if (p.tekstvak && spec.tekst && spec.tekst.regels.some((r) => r.trim())) {
+    // letters en symbool (L), fotomedaillon: foto (F), rand (R), alles samen (M)
+    let L = null, F = null, R = null, M = null, fotoPix = null;
+    if (p.tekstvak) {
       const [tx, ty, tw, th] = p.tekstvak;
+      const vak = { x: (tx * p.kx - minX) * pc, y: (maxY - ty * p.ky) * pc, w: tw * p.kx * pc, h: th * p.ky * pc, pc };
+      const ind = indeling(mctx, spec, vak);
       mctx.clearRect(0, 0, cw, ch);
-      if (tekstMasker(mctx, spec, { x: (tx * p.kx - minX) * pc, y: (maxY - ty * p.ky) * pc, w: tw * p.kx * pc, h: th * p.ky * pc, pc })) {
-        L = alfa(mctx, cw, ch);
+      mctx.fillStyle = "#fff";
+      let iets = false;
+      if (ind.tekst) {
+        tekstTeken(mctx, ind.tekst);
+        iets = true;
+      }
+      ind.items.forEach((it) => {
+        if (it.soort !== "symbool") return;
+        Symbolen.teken(mctx, it.id, it.x, it.y, it.b, it.h, it.spiegel);
+        iets = true;
+      });
+      if (iets) L = alfa(mctx, cw, ch);
+      const fi = fotoIm && ind.items.find((it) => it.soort === "foto");
+      if (fi) {
+        const ovaal = (inset) => {
+          mctx.clearRect(0, 0, cw, ch);
+          mctx.beginPath();
+          mctx.ellipse(fi.x + fi.b / 2, fi.y + fi.h / 2, fi.b / 2 - inset, fi.h / 2 - inset, 0, 0, Math.PI * 2);
+          mctx.fill();
+          return alfa(mctx, cw, ch);
+        };
+        const rand = Math.max(1.5, Math.min(fi.b, fi.h) * 0.055);
+        M = ovaal(0);
+        F = ovaal(rand);
+        R = new Float32Array(n);
+        for (let i = 0; i < n; i++) R[i] = Math.max(0, M[i] - F[i]);
+        // foto passend in het ovaal (vullend, gezicht zit meestal iets boven het midden)
+        const ib = fi.b - 2 * rand, ih = fi.h - 2 * rand;
+        const fw = fotoIm.naturalWidth, fh = fotoIm.naturalHeight;
+        const f = Math.max(ib / fw, ih / fh);
+        mctx.clearRect(0, 0, cw, ch);
+        mctx.drawImage(fotoIm, fi.x + fi.b / 2 - (fw * f) / 2, fi.y + rand + (ih - fh * f) * 0.4, fw * f, fh * f);
+        fotoPix = mctx.getImageData(0, 0, cw, ch).data;
       }
     }
 
@@ -368,6 +523,12 @@ export function maakVoorbeeld() {
     const zDoel = donker ? [226, 224, 220] : [96, 92, 88], zMix = donker ? 0.5 : 0.28;
     const k = kleur.data;
     const eig = new ImageData(cw, ch), e = eig.data;
+    const v = spec.versiering || {};
+    // rand van het medaillon: zelfde metaal als de letters, anders zilver
+    const randType = lt && lt.metaal ? lt : LETTERKLEUREN.zilver;
+    const rk = rgb(randType.kleur);
+    const sx = Math.round(0.25 * pc), sy = Math.round(0.4 * pc);
+    const S = M ? vervaag(M, cw, ch, Math.max(1, Math.round(0.35 * pc))) : null;
     for (let i = 0, o = 0; i < n; i++, o += 4) {
       let r = k[o], gg = k[o + 1], b = k[o + 2];
       const d = D[i], l = L ? L[i] : 0;
@@ -396,6 +557,34 @@ export function maakVoorbeeld() {
         }
         cc *= 1 - l;
       }
+      if (M) {
+        // schaduw van het opliggende medaillon (licht van linksboven)
+        const j = i - sy * cw - sx;
+        const sch = j >= 0 && j < n ? S[j] * (1 - M[i]) * 0.5 : 0;
+        r *= 1 - sch;
+        gg *= 1 - sch;
+        b *= 1 - sch;
+        const f = F[i], rr = R[i];
+        if (f > 0) {
+          // porselein: de foto, glanzend
+          let fr = fotoPix[o], fg = fotoPix[o + 1], fb = fotoPix[o + 2];
+          if (v.fotoZw) fr = fg = fb = fr * 0.3 + fg * 0.59 + fb * 0.11;
+          r += (fr - r) * f;
+          gg += (fg - gg) * f;
+          b += (fb - b) * f;
+          ruw += (0.3 - ruw) * f;
+          cc += (1 - cc) * f;
+          met *= 1 - f;
+        }
+        if (rr > 0) {
+          r += (rk[0] - r) * rr;
+          gg += (rk[1] - gg) * rr;
+          b += (rk[2] - b) * rr;
+          ruw += (randType.ruw - ruw) * rr;
+          met = Math.max(met, rr);
+          cc *= 1 - rr;
+        }
+      }
       k[o] = r;
       k[o + 1] = gg;
       k[o + 2] = b;
@@ -414,6 +603,11 @@ export function maakVoorbeeld() {
       const vL = vervaag(L, cw, ch, rL);
       for (let i = 0; i < n; i++) H[i] -= vL[i];
     }
+    if (M) {
+      // medaillon ligt op de steen, met een bolle rand
+      const vM = vervaag(M, cw, ch, rD), vR = vervaag(R, cw, ch, Math.max(1, Math.round(0.12 * pc)));
+      for (let i = 0; i < n; i++) H[i] += 0.5 * vM[i] + 0.8 * vR[i];
+    }
     const nrm = new ImageData(cw, ch), nd = nrm.data;
     const sterk = 2.2 * rL;
     for (let y = 0, i = 0; y < ch; y++) {
@@ -431,7 +625,7 @@ export function maakVoorbeeld() {
         nd[o + 2] = (0.5 / len + 0.5) * 255;
         nd[o + 3] = 255;
         // licht en schaduw in de groef (licht van linksboven), zoals je een ingehakte letter ziet
-        const diep = Math.max(D[i], L ? L[i] : 0);
+        const diep = Math.max(D[i], L ? L[i] : 0, R ? R[i] : 0);
         if (diep > 0) {
           const f = Math.min(1.6, Math.max(0.45, 1 + 1.3 * (nx * -0.55 + ny * 0.83))) - 1;
           const m = 1 + f * diep;
@@ -496,29 +690,112 @@ export function maakVoorbeeld() {
     return cv;
   }
 
-  /* Letters wit op een leeg doek tekenen (het masker). Geeft false als er niets te tekenen is. */
-  function tekstMasker(ctx, spec, vak) {
+  /* Tekstvak indelen: tekst, symbool en foto samen netjes in het midden. Alles in pixels.
+   * Geeft { tekst, items }: tekst met cx, cy, size (of null), items met x, y, b, h. */
+  function indeling(ctx, spec, vak) {
+    const v = spec.versiering || {};
+    const pc = vak.pc;
+    let gat = 3 * pc;
+    const plek = { boven: [], onder: [], links: [], rechts: [] };
+    if (v.foto) (plek[v.fotoPlek] || plek.boven).push({ soort: "foto", b: v.fotoB * pc, h: v.fotoH * pc });
+    if (v.symbool && self.Symbolen) {
+      const h = (v.symboolMaat || 12) * pc;
+      const sym = { soort: "symbool", id: v.symbool, h, b: h * Symbolen.verhouding(v.symbool) };
+      if (v.symboolPlek === "beide") {
+        plek.links.push(Object.assign({}, sym, { spiegel: true }));
+        plek.rechts.push(sym);
+      } else (plek[v.symboolPlek] || plek.boven).push(sym);
+    }
+    const alle = [...plek.links, ...plek.boven, ...plek.onder, ...plek.rechts];
+    const rij = (l) => ({ b: l.reduce((t, it) => t + it.b, 0) + gat * Math.max(0, l.length - 1), h: Math.max(0, ...l.map((it) => it.h)) });
+    const kolom = (l) => ({ b: Math.max(0, ...l.map((it) => it.b)), h: l.reduce((t, it) => t + it.h, 0) + gat * Math.max(0, l.length - 1) });
+    const schaal = (k) => {
+      if (k >= 1) return;
+      alle.forEach((it) => { it.b *= k; it.h *= k; });
+      gat *= k;
+    };
+    const legRij = (l, cx, cy) => {
+      let x = cx - rij(l).b / 2;
+      l.forEach((it) => { it.x = x; it.y = cy - it.h / 2; x += it.b + gat; });
+    };
+    const legKolom = (l, cx, cy) => {
+      let y = cy - kolom(l).h / 2;
+      l.forEach((it) => { it.x = cx - it.b / 2; it.y = y; y += it.h + gat; });
+    };
+    const tekst = tekstRegels(spec);
+    if (!tekst) {
+      // alleen versiering: op een rij in het midden
+      if (alle.length) {
+        const r = rij(alle);
+        schaal(Math.min(vak.w / r.b, vak.h / r.h));
+        legRij(alle, vak.x + vak.w / 2, vak.y + vak.h / 2);
+      }
+      return { tekst: null, items: alle };
+    }
+    // versiering mag samen niet meer dan ongeveer de helft van het vak innemen
+    let B = rij(plek.boven), O = rij(plek.onder), Li = kolom(plek.links), Re = kolom(plek.rechts);
+    let k = 1;
+    if (B.h + O.h > 0) k = Math.min(k, (0.55 * vak.h) / (B.h + O.h));
+    if (Li.b + Re.b > 0) k = Math.min(k, (0.5 * vak.w) / (Li.b + Re.b));
+    [B, O].forEach((r) => { if (r.b) k = Math.min(k, vak.w / r.b); });
+    [Li, Re].forEach((c) => { if (c.h) k = Math.min(k, (0.9 * vak.h) / c.h); });
+    schaal(k);
+    B = rij(plek.boven); O = rij(plek.onder); Li = kolom(plek.links); Re = kolom(plek.rechts);
+    const tw = vak.w - (Li.b ? Li.b + gat : 0) - (Re.b ? Re.b + gat : 0);
+    const th = vak.h - (B.h ? B.h + gat : 0) - (O.h ? O.h + gat : 0);
+    pasTekst(ctx, tekst, tw, th, pc);
+    // alles samen in het midden van het vak
+    const midH = Math.max(tekst.bh, Li.h, Re.h);
+    const totH = (B.h ? B.h + gat : 0) + midH + (O.h ? O.h + gat : 0);
+    const cx = vak.x + vak.w / 2;
+    let y = vak.y + (vak.h - totH) / 2;
+    if (B.h) {
+      legRij(plek.boven, cx, y + B.h / 2);
+      y += B.h + gat;
+    }
+    const my = y + midH / 2;
+    let x = cx - ((Li.b ? Li.b + gat : 0) + tekst.bw + (Re.b ? Re.b + gat : 0)) / 2;
+    if (Li.b) {
+      legKolom(plek.links, x + Li.b / 2, my);
+      x += Li.b + gat;
+    }
+    tekst.cx = x + tekst.bw / 2;
+    tekst.cy = my;
+    x += tekst.bw + gat;
+    if (Re.b) legKolom(plek.rechts, x + Re.b / 2, my);
+    if (O.h) legRij(plek.onder, cx, y + midH + gat + O.h / 2);
+    return { tekst, items: alle };
+  }
+
+  // de regels tekst (lege regels boven en onder weg); null als er geen tekst is
+  function tekstRegels(spec) {
     const t = spec.tekst;
+    if (!t) return null;
     const regels = t.regels.map((r) => r.trimEnd());
     while (regels.length && !regels[regels.length - 1].trim()) regels.pop();
     while (regels.length && !regels[0].trim()) regels.shift();
-    if (!regels.length) return false;
-    const font = LETTERTYPES[t.type] || LETTERTYPES.klassiek;
-    const lh = t.type === "sierlijk" ? 1.35 : 1.28;
-    // grootte: alles moet in het vak passen, en letters niet hoger dan ± 7 cm
-    let size = Math.min(vak.h / (regels.length * lh), 7 * vak.pc);
-    ctx.font = `${size}px ${font}`;
-    const breedste = Math.max(...regels.map((r) => ctx.measureText(r).width), 1);
-    if (breedste > vak.w) size *= vak.w / breedste;
+    if (!regels.length) return null;
+    return { regels, font: LETTERTYPES[t.type] || LETTERTYPES.klassiek, lh: t.type === "sierlijk" ? 1.35 : 1.28 };
+  }
+  // grootte: alles moet in b × h passen, en letters niet hoger dan ± 7 cm
+  function pasTekst(ctx, t, b, h, pc) {
+    let size = Math.min(h / (t.regels.length * t.lh), 7 * pc);
+    ctx.font = `${size}px ${t.font}`;
+    const breedste = Math.max(...t.regels.map((r) => ctx.measureText(r).width), 1);
+    if (breedste > b) size *= b / breedste;
     size = Math.max(size, 6);
-    ctx.font = `${size}px ${font}`;
+    ctx.font = `${size}px ${t.font}`;
+    t.size = size;
+    t.bw = Math.min(b, Math.max(...t.regels.map((r) => ctx.measureText(r).width), 1));
+    t.bh = t.regels.length * size * t.lh;
+  }
+  // letters wit tekenen (het masker)
+  function tekstTeken(ctx, t) {
+    ctx.font = `${t.size}px ${t.font}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#fff";
-    const blok = regels.length * size * lh;
-    const y0 = vak.y + (vak.h - blok) / 2 + (size * lh) / 2;
-    regels.forEach((r, i) => ctx.fillText(r, vak.x + vak.w / 2, y0 + i * size * lh));
-    return true;
+    const y0 = t.cy - t.bh / 2 + (t.size * t.lh) / 2;
+    t.regels.forEach((r, i) => ctx.fillText(r, t.cx, y0 + i * t.size * t.lh));
   }
 
   /* ---------- materialen en vormen ---------- */
@@ -641,6 +918,22 @@ function voorEnAchter(geo) {
     } else groepen.push({ start: g.start, count: g.count, materialIndex: 1 });
   });
   geo.groups = groepen;
+}
+
+// uv's van three.js-vormen (0..1) omrekenen naar ongeveer centimeters, zoals de steentextuur verwacht
+function cmUv(geo, su, sv) {
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+}
+
+// ligt punt (x, y) binnen de veelhoek? (straal naar rechts, tel de snijpunten)
+function binnen(veelhoek, x, y) {
+  let in_ = false;
+  for (let i = 0, j = veelhoek.length - 1; i < veelhoek.length; j = i++) {
+    const [xi, yi] = veelhoek[i], [xj, yj] = veelhoek[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) in_ = !in_;
+  }
+  return in_;
 }
 
 function vormNaarShape(vm, f) {

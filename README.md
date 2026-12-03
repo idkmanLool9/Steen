@@ -15,6 +15,16 @@ Het graf staat in een lichte fotostudio, zoals de voorbeelden in de folder. De s
 
 De tekst die je intypt staat meteen op de steen. Je kiest de **kleur van de letters** (goud, zilver, wit, zwart, brons of gezandstraald) en het **lettertype** (klassiek, modern of sierlijk). Goud, zilver en brons glanzen als metaal.
 
+### Versiering
+
+Onder het voorbeeld staat het kaartje **Versiering**:
+
+- **Symbool**: kruis, duif, hart, roos, tulp, lotus, vlinder, biddende handen, kaars, anker, boom, klaver, veer, ster, davidster, halve maan en ster, oneindig, muzieknoten of een pootafdruk. Het wordt ingehakt in de kleur van de letters. Je kiest de plaats (boven, onder, links of rechts van de tekst, of links én rechts) en de grootte (8 tot 22 cm). Aan beide kanten kijken de symbolen naar elkaar toe.
+- **Fotomedaillon**: kies een foto uit de fotobibliotheek van de iPad of maak er een met de camera. Hij komt als ovaal porseleinen medaillon met een metalen rand op de steen (rand in de kleur van de letters, anders zilver). Je kiest het formaat (7 × 9 tot 13 × 18 cm), de plaats en eventueel zwart-wit. De foto wordt verkleind bewaard, alleen op de iPad.
+- **Op het graf**: een vaas en/of een lantaarn met kaars, links, rechts of in het midden voor de steen, in brons, RVS, zwart of dezelfde steen.
+
+Tekst, symbool en foto worden samen netjes in het tekstvak van de letterplaat gezet. Past het niet, dan worden symbool en foto kleiner.
+
 De kleur en tekening van de stenen zijn een **indicatie**. Ze zijn gemeten op foto's van leveranciers en daarna door de app zelf getekend. Echte natuursteen verschilt per blok, dus laat de familie altijd ook een staal of de folder zien. Bij een paar stenen is geen goede foto gevonden en is de kleur geschat: Blue Riff, Cosmo, Duke Black, Grafico, Indian Impala Light, Rosa Bella, Opal en Vulcano.
 
 ### Maten
@@ -34,10 +44,14 @@ Een maat die je zelf aanpast wordt rood gemarkeerd, met de standaardmaat eronder
 
 De afdruk heeft twee bladen:
 
-1. **Ontwerp**: het voorbeeld in kleur (schuin, zoals je het in beeld had, en recht van voren), de gegevens van de familie, de keuze met een staaltje van de steen, de tekst, prijs en afspraken, en een plek voor naam, datum en handtekening voor akkoord.
+1. **Offerte**: je logo en bedrijfsgegevens, het offertenummer met datum en "geldig tot", het voorbeeld in kleur (schuin, zoals je het in beeld had, en recht van voren), de gegevens van de familie, de keuze met een staaltje van de steen en de versiering, de tekst, prijs en afspraken, en een plek voor naam, datum en handtekening voor akkoord.
 2. **Werktekening**: voor-, zij- en bovenaanzicht met maten, een tabel met alle maten en de tekeningen uit de folder.
 
-Er staat geen webadres, datum of paginanummer van de browser op; de bladen hebben hun eigen voettekst ("Blad 1 van 2").
+Er staat geen webadres, datum of paginanummer van de browser op; de bladen hebben hun eigen voettekst met je bedrijfsnaam, KvK-, btw- en IBAN-nummer en "Blad 1 van 2".
+
+**Bedrijfsgegevens** vul je één keer in: via het gebouwtje rechtsboven, of in het overzicht onder de knop Afdrukken. Logo, naam, adres, telefoon, e-mail, website, KvK, btw en IBAN, hoeveel dagen een offerte geldig is (standaard 30) en het volgende offertenummer. Ze worden alleen op de iPad bewaard.
+
+**Offertenummer**: een ontwerp krijgt bij de eerste keer afdrukken een nummer, zoals 2026-001. Het nummer blijft bij dat ontwerp, ook als je het later opnieuw afdrukt; de datum en "geldig tot" worden dan bijgewerkt. Elk jaar begint de telling weer bij 1. Wil je aansluiten op je eigen administratie, zet dan in Bedrijfsgegevens het volgende nummer.
 
 Elk ontwerp wordt automatisch bewaard, **alleen op de iPad zelf**. Er gaat niets naar internet. Onder "Ontwerpen" open je eerdere ontwerpen weer of verwijder je ze. Als je in Safari de websitegegevens wist, ben je de ontwerpen kwijt.
 
@@ -74,7 +88,7 @@ python3 -m http.server 8765 --bind 127.0.0.1        # app lokaal starten
 node tests/smoke.cjs http://127.0.0.1:8765/         # test in een nagebootste iPad (Playwright)
 ```
 
-De test loopt alle stappen door in een liggende en een staande iPad. Hij controleert ook het 3D-voorbeeld, de maten, de afdrukweergave, het bewaren na herladen, de lijst met ontwerpen en of de app offline werkt.
+De test loopt alle stappen door in een liggende en een staande iPad. Hij controleert ook het 3D-voorbeeld, de maten, de versiering (symbool, foto, vaas en lantaarn), de bedrijfsgegevens en het offertenummer, de afdrukweergave, het bewaren na herladen, de lijst met ontwerpen en of de app offline werkt.
 
 Plaatjes opnieuw maken uit de PDF (Python met `opencv-python-headless`, `numpy` en `Pillow`):
 
@@ -98,5 +112,7 @@ python3 -I tools/steenkleuren.py fotomap --info info.json
 ```
 
 three.js (3D) zit gebundeld in `vendor/three.min.js` (MIT-licentie, zie `vendor/three-LICENSE.txt`). Opnieuw bundelen staat bovenin `tools/three-bundel.js`.
+
+De symbolen (`js/symbolen.js`) komen uit Phosphor Icons (MIT), Lucide (ISC, de roos) en Tabler Icons (MIT, de kaars); kruis en duif zijn zelf getekend. Zie `vendor/symbolen-LICENSE.txt`.
 
 Licht en spiegelingen in het 3D-voorbeeld komen uit `vendor/studio.hdr`: een foto van een fotostudio van Poly Haven (CC0, vrij te gebruiken; zie `vendor/studio-LICENSE.txt`).
