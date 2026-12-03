@@ -388,6 +388,8 @@
       v3dLaden = import(new URL("js/voorbeeld3d.js", document.baseURI).href)
         .then((mod) => {
           v3d = mod.maakVoorbeeld();
+          // gedraaid of gezoomd: de foto op het afdrukvel straks ook zo
+          ["pointerup", "wheel"].forEach((n) => v3d.el.addEventListener(n, () => renderPrint(), { passive: true }));
           // tekst, symbool of foto op de steen versleept
           v3d.bijSchuif = (schuif) => {
             ontwerp.versiering.schuif = schuif;
@@ -974,10 +976,21 @@
   /* Afdrukvel (wordt alleen bij afdrukken getoond): blad 1 het ontwerp, blad 2 de werktekening.
    * Eigen bladen zonder paginamarge: dan zet de browser er geen adres, datum of paginanummer bij. */
   // het afdrukvel is pas nodig bij afdrukken: niet bij elke letter opnieuw opbouwen (dat maakt typen traag)
-  let printTimer;
+  // Na een wijziging (of draaien van het voorbeeld) wordt het vel even later klaargezet, mét nieuwe foto's
+  // van het voorbeeld. Bij afdrukken is het dan al klaar en zijn de plaatjes al geladen.
+  let printTimer, printHtml = "";
   function renderPrint() {
     clearTimeout(printTimer);
-    printTimer = setTimeout(renderPrintNu, 3000);
+    printTimer = setTimeout(() => {
+      foto3d();
+      renderPrintNu();
+    }, 2500);
+  }
+  // wachten tot de plaatjes op het vel geladen zijn
+  function printKlaar() {
+    const imgs = [...document.querySelectorAll("#print-sheet img")];
+    const een = (im) => (im.complete && im.naturalWidth ? Promise.resolve() : im.decode ? im.decode().catch(() => {}) : new Promise((ok) => { im.onload = im.onerror = ok; }));
+    return Promise.race([Promise.all(imgs.map(een)), new Promise((ok) => setTimeout(ok, 3000))]);
   }
   function renderPrintNu() {
     clearTimeout(printTimer);
@@ -1077,7 +1090,12 @@
         <p class="ps-noot">Niet op schaal. Standaardmaten volgen uit de tekening in de natuursteenfolder en de grafmaat; de definitieve maten na opmeten op de begraafplaats.</p>
         ${voet(2)}
       </section>`;
-    $("#print-sheet").innerHTML = blad1 + blad2;
+    // alleen vervangen als er iets anders is: dan blijven de plaatjes geladen (anders kunnen ze leeg op de PDF komen)
+    const html = blad1 + blad2;
+    if (html !== printHtml) {
+      printHtml = html;
+      $("#print-sheet").innerHTML = html;
+    }
   }
 
   /* ---------- Groot bekijken ---------- */
@@ -1262,6 +1280,7 @@
     }
     if (t.dataset.kijk) {
       if (v3d) v3d.kijk(t.dataset.kijk);
+      renderPrint();
       return;
     }
     if (t.dataset.graf) return kiesGraf(t.dataset.graf);
@@ -1351,7 +1370,7 @@
       case "print":
         foto3d();
         renderPrintNu();
-        window.print();
+        printKlaar().then(() => window.print());
         break;
       case "bedrijf":
         openBedrijf();
