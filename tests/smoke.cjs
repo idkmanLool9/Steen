@@ -148,6 +148,25 @@ async function main() {
   assert.strictEqual(vs.symboolPlek, "beide");
   assert.strictEqual(vs.symboolMaat, 16);
   assert.match(vs.foto, /^data:image\/jpeg;base64,/, "foto verkleind als JPEG bewaard");
+
+  // tekst/symbool/foto zelf verslepen op de steen (vooraanzicht, midden van de plaat)
+  assert.ok(!(await page.locator("#schuif-terug").isVisible()), "terugknop pas na verslepen");
+  await page.click('[data-kijk="voor"]');
+  await page.waitForTimeout(1500);
+  const doek = await page.locator("#v3d-plek canvas").boundingBox();
+  const mx = doek.x + doek.width / 2, my = doek.y + doek.height / 2 + 20;
+  await page.mouse.move(mx, my);
+  await page.mouse.down();
+  await page.mouse.move(mx + 60, my + 40, { steps: 8 });
+  await page.mouse.up();
+  const sch = await page.evaluate(() => self.__grafmonument.ontwerp.versiering.schuif);
+  assert.strictEqual(Object.keys(sch).length, 1, "één ding versleept: " + JSON.stringify(sch));
+  const [sdx, sdy] = Object.values(sch)[0];
+  assert.ok(sdx > 2 && sdy > 2, "naar rechtsonder versleept");
+  assert.ok(await page.locator("#schuif-terug").isVisible());
+  await page.click("#schuif-terug");
+  assert.deepStrictEqual(await page.evaluate(() => self.__grafmonument.ontwerp.versiering.schuif), {});
+  await page.click('[data-kijk="schuin"]');
   assert.ok(vs.foto.length < 200000, "foto past ruim in de opslag");
   assert.deepStrictEqual([vs.fotoPlek, vs.vaas, vs.lantaarn, vs.accMateriaal], ["links", "links", "rechts", "rvs"]);
   // vaas (draaivorm) en lantaarn (met kaars) staan in het 3D-voorbeeld

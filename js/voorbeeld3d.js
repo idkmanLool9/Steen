@@ -152,6 +152,7 @@ export function maakVoorbeeld() {
   let maat = { breed: 100, lang: 200, hoog: 100, plaatMidden: new Vector3(0, 60, 10), plaatB: 80, plaatH: 70, doos: new Box3() };
   let eerste = true;
   let bouwNr = 0;
+  let laatst = null, voorMat = null, bijSchuif = null;
 
   /* ---------- tekenen op verzoek ---------- */
   let gepland = false;
@@ -188,6 +189,90 @@ export function maakVoorbeeld() {
     teken();
   }
   new ResizeObserver(maatVanDoek).observe(el);
+
+  /* ---------- tekst, symbool en foto verslepen op de steen ---------- */
+  // punt op het vlak van de voorkant onder de vinger/muis, in cm van de linkerbovenhoek van de plaat
+  function opVoorkant(e) {
+    if (!laatst || !voorMat) return null;
+    const r = renderer.domElement.getBoundingClientRect();
+    const ndc = new Vector3(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1, 0.5);
+    const dir = ndc.unproject(camera).sub(camera.position).normalize();
+    if (camera.position.z <= maat.voorZ + 1 || dir.z >= -1e-4) return null; // achterkant of evenwijdig
+    const t = (maat.voorZ - camera.position.z) / dir.z;
+    const p = camera.position.clone().addScaledVector(dir, t);
+    return { x: p.x - laatst.front.minX, y: laatst.front.maxY - (p.y - maat.voorY) };
+  }
+  function raak(p) {
+    if (!p) return null;
+    const ruim = 1.5; // cm extra, makkelijker te pakken
+    const schuif = laatst.spec.versiering.schuif || {};
+    // bovenste eerst (foto ligt erop)
+    return laatst.front.vakken.slice().reverse().find((v) => {
+      const [dx, dy] = klem(v, schuif[v.naam] || [0, 0]);
+      return p.x > v.x + dx - ruim && p.x < v.x + dx + v.b + ruim && p.y > v.y + dy - ruim && p.y < v.y + dy + v.h + ruim;
+    }) || null;
+  }
+  let sleep = null;
+  el.addEventListener("pointerdown", (e) => {
+    if (sleep) {
+      // tweede vinger tijdens het slepen: niet ook nog draaien
+      e.stopPropagation();
+      return;
+    }
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (!laatst || !laatst.spec.versiering) return;
+    const p = opVoorkant(e), vak = raak(p);
+    if (!vak) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const schuif = Object.assign({}, laatst.spec.versiering.schuif);
+    sleep = { id: e.pointerId, p, vak, schuif, s0: klem(vak, schuif[vak.naam] || [0, 0]), bewogen: false };
+    el.classList.add("sleept");
+  }, true);
+  window.addEventListener("pointermove", (e) => {
+    if (!sleep) {
+      if (e.pointerType === "mouse" && e.buttons === 0 && e.target === renderer.domElement) {
+        renderer.domElement.style.cursor = raak(opVoorkant(e)) ? "move" : "";
+      }
+      return;
+    }
+    if (e.pointerId !== sleep.id) return;
+    const p = opVoorkant(e);
+    if (!p) return;
+    const nieuw = klem(sleep.vak, [sleep.s0[0] + p.x - sleep.p.x, sleep.s0[1] + p.y - sleep.p.y]);
+    if (!sleep.bewogen && Math.hypot(nieuw[0] - sleep.s0[0], nieuw[1] - sleep.s0[1]) < 0.5) return;
+    sleep.bewogen = true;
+    sleep.schuif[sleep.vak.naam] = nieuw.map((n) => Math.round(n * 10) / 10);
+    sleepTeken();
+  });
+  const los = (e) => {
+    if (!sleep || e.pointerId !== sleep.id) return;
+    const s = sleep;
+    sleep = null;
+    el.classList.remove("sleept");
+    if (s.bewogen && bijSchuif) bijSchuif(s.schuif);
+  };
+  window.addEventListener("pointerup", los);
+  window.addEventListener("pointercancel", los);
+  // tijdens het slepen: alleen de voorkant opnieuw, in lagere resolutie (snel genoeg voor de iPad)
+  let sleepBezig = false;
+  function sleepTeken() {
+    if (sleepBezig) return;
+    sleepBezig = true;
+    requestAnimationFrame(() => {
+      sleepBezig = false;
+      if (!sleep || !laatst || !voorMat) return;
+      const spec = Object.assign({}, laatst.spec, { versiering: Object.assign({}, laatst.spec.versiering, { schuif: sleep.schuif }) });
+      const f = voorkant(spec, laatst.im, laatst.fotoIm, 768);
+      const oud = [voorMat.map, voorMat.roughnessMap, voorMat.normalMap];
+      voorMat.map = f.kleur;
+      voorMat.roughnessMap = voorMat.metalnessMap = voorMat.clearcoatMap = f.eig;
+      voorMat.normalMap = f.nrm;
+      voorMat.needsUpdate = true;
+      oud.forEach((t) => t && t !== laatst.front.kleur && t !== laatst.front.eig && t !== laatst.front.nrm && t.dispose());
+      teken();
+    });
+  }
 
   /* ---------- camera ---------- */
   function afstandVoor(b, h) {
@@ -226,6 +311,7 @@ export function maakVoorbeeld() {
   async function zet(spec) {
     const nr = ++bouwNr;
     let front = null;
+    laatst = null;
     if (spec.plaat) {
       try {
         const im = await laadPlaatje(spec.plaat.img);
@@ -233,6 +319,7 @@ export function maakVoorbeeld() {
         const fotoIm = v && v.foto ? await laadFoto(v.foto).catch(() => null) : null;
         if (nr !== bouwNr) return;
         front = voorkant(spec, im, fotoIm);
+        laatst = { spec, im, fotoIm, front };
       } catch (e) {
         front = null;
       }
@@ -260,6 +347,7 @@ export function maakVoorbeeld() {
 
   function bouw(spec, front) {
     const g = new Group();
+    voorMat = null;
     const m = spec.maten;
     const lpMat = steenMateriaal(spec.steenPlaat);
     const obMat = steenMateriaal(spec.steenOnder || spec.steenPlaat);
@@ -307,6 +395,11 @@ export function maakVoorbeeld() {
         mat = [voorMateriaal(front), lpMat];
       }
       const mesh = stuk(geo, mat);
+      if (front) {
+        voorMat = mat[0];
+        maat.voorZ = m.sokkelD / 2 + m.dikte / 2;
+        maat.voorY = m.sokkelH;
+      }
       mesh.position.set(0, m.sokkelH, m.sokkelD / 2 - m.dikte / 2);
       g.add(mesh);
       hoog = m.sokkelH + m.plaatH;
@@ -455,7 +548,7 @@ export function maakVoorbeeld() {
    *  kleur  — steen, gezandstraalde delen uit de tekening, letters, symbool en foto
    *  eig    — R = gepolijst (1) of niet (0), G = ruwheid, B = metaal (verguld/verzilverd)
    *  nrm    — normal map: ingehakte letters en lijnen (V-groef), opliggend fotomedaillon */
-  function voorkant(spec, im, fotoIm) {
+  function voorkant(spec, im, fotoIm, max = 2048) {
     const p = spec.plaat;
     let minX = Infinity, maxX = -Infinity, maxY = 0;
     p.vormen.forEach((vm) => vm.rand.forEach(([u, v]) => {
@@ -464,7 +557,7 @@ export function maakVoorbeeld() {
       maxY = Math.max(maxY, v * p.ky);
     }));
     const w = maxX - minX, h = maxY;
-    const pc = Math.min(2048 / w, 2048 / h); // pixels per cm
+    const pc = Math.min(max / w, max / h); // pixels per cm
     const cw = Math.max(2, Math.round(w * pc)), ch = Math.max(2, Math.round(h * pc));
     const n = cw * ch;
 
@@ -478,6 +571,7 @@ export function maakVoorbeeld() {
     ctx.fillRect(0, 0, cw, ch);
     const kleur = ctx.getImageData(0, 0, cw, ch);
 
+    const vakken = [];
     // maskers: lijnen en vlakken uit de tekening, en de letters
     const mc = doek(cw, ch);
     const mctx = mc.getContext("2d", { willReadFrequently: true });
@@ -492,6 +586,25 @@ export function maakVoorbeeld() {
       const [tx, ty, tw, th] = p.tekstvak;
       const vak = { x: (tx * p.kx - minX) * pc, y: (maxY - ty * p.ky) * pc, w: tw * p.kx * pc, h: th * p.ky * pc, pc };
       const ind = indeling(mctx, spec, vak);
+      // zelf versleept: verschuiving (cm) bovenop de automatische plaats, binnen de steen
+      const schuif = (spec.versiering && spec.versiering.schuif) || {};
+      const leg = (naam, x, y, b, hh) => {
+        const auto = { naam, x: x / pc, y: y / pc, b: b / pc, h: hh / pc, W: w, H: h };
+        const [dx, dy] = klem(auto, schuif[naam] || [0, 0]);
+        vakken.push(auto);
+        return [dx * pc, dy * pc];
+      };
+      if (ind.tekst) {
+        const t = ind.tekst;
+        const [dx, dy] = leg("tekst", t.cx - t.bw / 2, t.cy - t.bh / 2, t.bw, t.bh);
+        t.cx += dx;
+        t.cy += dy;
+      }
+      ind.items.forEach((it) => {
+        const [dx, dy] = leg(it.naam, it.x, it.y, it.b, it.h);
+        it.x += dx;
+        it.y += dy;
+      });
       mctx.clearRect(0, 0, cw, ch);
       mctx.fillStyle = "#fff";
       let iets = false;
@@ -668,6 +781,9 @@ export function maakVoorbeeld() {
       t.offset.set(-minX / w, 0);
       maps[naam] = t;
     }
+    maps.vakken = vakken;
+    maps.minX = minX;
+    maps.maxY = maxY;
     return maps;
   }
 
@@ -717,7 +833,7 @@ export function maakVoorbeeld() {
     const k = Math.min(1, (0.3 * vak.w) / b, (0.5 * vak.h) / h);
     b *= k;
     h *= k;
-    const foto = { soort: "foto", b, h, x: v.fotoPlek === "rechts" ? vak.x + vak.w - b : vak.x, y: vak.y };
+    const foto = { soort: "foto", naam: "foto", b, h, x: v.fotoPlek === "rechts" ? vak.x + vak.w - b : vak.x, y: vak.y };
     const raakt = (r) => r.x < foto.x + b + gat && r.x + r.b > foto.x - gat && r.y < foto.y + h + gat && r.y + r.h > foto.y - gat;
     const delen = (ind) => {
       const r = ind.items.map((it) => ({ x: it.x, y: it.y, b: it.b, h: it.h }));
@@ -760,10 +876,10 @@ export function maakVoorbeeld() {
     const plek = { boven: [], onder: [], links: [], rechts: [] };
     if (v.symbool && self.Symbolen) {
       const h = (v.symboolMaat || 12) * pc;
-      const sym = { soort: "symbool", id: v.symbool, h, b: h * Symbolen.verhouding(v.symbool) };
+      const sym = { soort: "symbool", naam: "symbool", id: v.symbool, h, b: h * Symbolen.verhouding(v.symbool) };
       if (v.symboolPlek === "beide") {
         plek.links.push(Object.assign({}, sym, { spiegel: true }));
-        plek.rechts.push(sym);
+        plek.rechts.push(Object.assign({}, sym, { naam: "symbool2" }));
       } else (plek[v.symboolPlek] || plek.boven).push(sym);
     }
     const alle = [...plek.links, ...plek.boven, ...plek.onder, ...plek.rechts];
@@ -953,7 +1069,15 @@ export function maakVoorbeeld() {
     return url;
   }
 
-  return { el, zet, kijk, foto, teken, scene, renderer };
+  return { el, zet, kijk, foto, teken, scene, renderer, set bijSchuif(f) { bijSchuif = f; } };
+}
+
+// verschuiving zo beperken dat het vak (cm, met W × H van de plaat) op de plaat blijft
+function klem(v, [dx, dy]) {
+  return [
+    Math.min(v.W - v.b - v.x, Math.max(-v.x, dx)),
+    Math.min(v.H - v.h - v.y, Math.max(-v.y, dy)),
+  ];
 }
 
 /* Extrusie met licht afgeschuinde randen; de buitenmaat blijft gelijk. Voorkant op z = diepte. */

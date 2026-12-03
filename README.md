@@ -9,7 +9,7 @@ Een app voor de iPad. Samen met de familie kies je in vier stappen een grafmonum
 
 ### Voorbeeld in kleur
 
-Bovenaan het overzicht staat het gekozen graf in 3D, in de kleur van de gekozen steen(en): letterplaat, sokkel, onderbouw en grind. Met één vinger draai je het rond, met twee schuif je het omhoog, omlaag of opzij en zoom je in of uit. Met een muis schuif je met de rechterknop. De knoppen **Schuin**, **Voorkant** en **Bovenaf** zetten het in een vast standpunt.
+Bovenaan het overzicht staat het gekozen graf in 3D, in de kleur van de gekozen steen(en): letterplaat, sokkel, onderbouw en grind. Tekst, symbool en foto verplaats je door ze op de steen te slepen (met **Alles terug op zijn plaats** staan ze weer netjes). Met één vinger ergens anders draai je het rond, met twee schuif je het omhoog, omlaag of opzij en zoom je in of uit. Met een muis schuif je met de rechterknop. De knoppen **Schuin**, **Voorkant** en **Bovenaf** zetten het in een vast standpunt.
 
 Het graf staat in een lichte fotostudio, zoals de voorbeelden in de folder. De steen is gepolijst: een spiegelglad oppervlak over de korrel, met licht afgeschuinde randen. Letters zijn ingehakt (je ziet licht en schaduw in de groef), en gezandstraalde delen uit de tekening zijn mat.
 
@@ -23,7 +23,7 @@ Onder het voorbeeld staat het kaartje **Versiering**:
 - **Fotomedaillon**: kies een foto uit de fotobibliotheek van de iPad of maak er een met de camera. Hij komt als ovaal porseleinen medaillon met een metalen rand op de steen (rand in de kleur van de letters, anders zilver). Hij staat linksboven of rechtsboven op de steen; je kiest ook het formaat (7 × 9 tot 13 × 18 cm) en eventueel zwart-wit. De foto wordt verkleind bewaard, alleen op de iPad.
 - **Op het graf**: een vaas en/of een lantaarn met kaars, links, rechts of in het midden voor de steen, in brons, RVS, zwart of dezelfde steen.
 
-Tekst en symbool staan samen in het midden van de letterplaat. Zouden ze de foto raken, dan schuiven ze omlaag of iets opzij; past het dan nog niet, dan worden ze kleiner.
+Tekst en symbool staan vanzelf samen in het midden van de letterplaat. Zouden ze de foto raken, dan schuiven ze omlaag of iets opzij; past het dan nog niet, dan worden ze kleiner. Daarna kun je alles zelf op de steen verslepen in het voorbeeld; kies je een andere plaats voor foto of symbool, dan geldt die weer.
 
 De kleur en tekening van de stenen zijn een **indicatie**. Ze zijn gemeten op foto's van leveranciers en daarna door de app zelf getekend. Echte natuursteen verschilt per blok, dus laat de familie altijd ook een staal of de folder zien. Bij een paar stenen is geen goede foto gevonden en is de kleur geschat: Blue Riff, Cosmo, Duke Black, Grafico, Indian Impala Light, Rosa Bella, Opal en Vulcano.
 

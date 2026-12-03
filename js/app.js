@@ -61,6 +61,7 @@
         symbool: null, symboolPlek: "boven", symboolMaat: 12,
         foto: null, fotoMaat: "9x12", fotoPlek: "links", fotoZw: false,
         vaas: "", lantaarn: "", accMateriaal: "brons",
+        schuif: {}, // zelf versleept op de steen: { tekst|symbool|symbool2|foto: [dx, dy] } in cm
       },
     };
   }
@@ -75,6 +76,7 @@
     o.versiering = Object.assign({}, leeg.versiering, o.versiering);
     // de foto staat in een hoek: links- of rechtsboven (vroeger ook boven of naast de tekst)
     if (o.versiering.fotoPlek !== "rechts") o.versiering.fotoPlek = "links";
+    o.versiering.schuif = Object.assign({}, o.versiering.schuif);
     return o;
   }
 
@@ -246,6 +248,7 @@
       symbool: v.symbool, symboolPlek: v.symboolPlek, symboolMaat: +v.symboolMaat || 12,
       foto: v.foto, fotoB, fotoH, fotoPlek: v.fotoPlek, fotoZw: !!v.fotoZw,
       vaas: v.vaas, lantaarn: v.lantaarn, accMateriaal: v.accMateriaal,
+      schuif: Object.assign({}, v.schuif),
     };
   }
 
@@ -383,7 +386,15 @@
     }
     if (!v3dLaden) {
       v3dLaden = import(new URL("js/voorbeeld3d.js", document.baseURI).href)
-        .then((mod) => (v3d = mod.maakVoorbeeld()))
+        .then((mod) => {
+          v3d = mod.maakVoorbeeld();
+          // tekst, symbool of foto op de steen versleept
+          v3d.bijSchuif = (schuif) => {
+            ontwerp.versiering.schuif = schuif;
+            versieringVeranderd();
+          };
+          return v3d;
+        })
         .catch((e) => {
           console.warn("3D niet beschikbaar", e);
           return null;
@@ -723,6 +734,8 @@
       kaart.outerHTML = viewVersiering();
       $("#view").scrollTop = y;
     }
+    const terug = $("#schuif-terug");
+    if (terug) terug.hidden = !Object.keys(ontwerp.versiering.schuif).length;
     ververs3d(true);
     renderPrint();
   }
@@ -749,7 +762,10 @@
             </div>
           </div>
           <div id="v3d-plek" class="v3d-plek"><div class="v3d-leeg">Voorbeeld laden…</div></div>
-          <p class="v3d-noot">Draaien met één vinger, schuiven en zoomen met twee vingers (muis: rechterknop schuift). Kleur en tekening zijn een indicatie: echte steen verschilt per blok.</p>
+          <div class="v3d-noot">
+            <p>Tekst, symbool en foto verplaats je door ze op de steen te slepen. Draaien met één vinger, schuiven en zoomen met twee vingers (muis: rechterknop schuift). Kleur en tekening zijn een indicatie: echte steen verschilt per blok.</p>
+            <button class="btn klein" id="schuif-terug" data-act="schuif-terug" ${Object.keys(ontwerp.versiering.schuif).length ? "" : "hidden"}>Alles terug op zijn plaats</button>
+          </div>
           <div class="v3d-tekst">
             ${field("tekst", "Tekst op de steen", "textarea", 'placeholder="Bijvoorbeeld:&#10;Hier rust&#10;Jan de Vries&#10;1940 – 2026"')}
             <div class="letters">
@@ -1360,6 +1376,11 @@
         break;
       case "foto-weg":
         ontwerp.versiering.foto = null;
+        delete ontwerp.versiering.schuif.foto;
+        versieringVeranderd();
+        break;
+      case "schuif-terug":
+        ontwerp.versiering.schuif = {};
         versieringVeranderd();
         break;
       case "ontwerp-open": {
@@ -1491,6 +1512,9 @@
     } else if (t.dataset.vers) {
       const k = t.dataset.vers;
       ontwerp.versiering[k] = t.type === "checkbox" ? t.checked : k === "symboolMaat" ? +t.value : t.value;
+      // een andere plaats gekozen: dan geldt die weer, niet het eigen verslepen
+      if (k === "fotoPlek") delete ontwerp.versiering.schuif.foto;
+      if (k === "symboolPlek") ["symbool", "symbool2"].forEach((n) => delete ontwerp.versiering.schuif[n]);
       versieringVeranderd();
     } else if (t.dataset.letter) {
       ontwerp.letters[t.dataset.letter] = t.value;
