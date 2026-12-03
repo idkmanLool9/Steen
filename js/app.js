@@ -418,7 +418,7 @@
   function ververs3d(direct) {
     clearTimeout(v3dTimer);
     const doe = () => {
-      if (v3d && $("#v3d-plek")) v3d.zet(spec3d());
+      if (v3d && $("#v3d-plek")) v3d.zet(spec3d(), !direct);
       const sv = $("#schets-voor"), sb = $("#schets-boven"), sz = $("#schets-zij");
       if (sz) sz.innerHTML = schetsZij();
       if (sv) sv.innerHTML = schetsVoor();
@@ -973,7 +973,14 @@
 
   /* Afdrukvel (wordt alleen bij afdrukken getoond): blad 1 het ontwerp, blad 2 de werktekening.
    * Eigen bladen zonder paginamarge: dan zet de browser er geen adres, datum of paginanummer bij. */
+  // het afdrukvel is pas nodig bij afdrukken: niet bij elke letter opnieuw opbouwen (dat maakt typen traag)
+  let printTimer;
   function renderPrint() {
+    clearTimeout(printTimer);
+    printTimer = setTimeout(renderPrintNu, 3000);
+  }
+  function renderPrintNu() {
+    clearTimeout(printTimer);
     const m = ontwerp.model && modelById.get(ontwerp.model);
     const o = heeftOnderbouw() && baseById.get(ontwerp.onderbouw);
     const lp = steenVoor("letterplaat"), ob = steenVoor("onderbouw");
@@ -1343,7 +1350,7 @@
       }
       case "print":
         foto3d();
-        renderPrint();
+        renderPrintNu();
         window.print();
         break;
       case "bedrijf":
@@ -1565,7 +1572,7 @@
 
   window.addEventListener("beforeprint", () => {
     foto3d();
-    renderPrint();
+    renderPrintNu();
   });
 
   /* ---------- Start ---------- */

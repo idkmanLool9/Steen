@@ -308,8 +308,12 @@ export function maakVoorbeeld() {
   }
 
   /* ---------- opbouw ---------- */
-  async function zet(spec) {
+  // snel: eerst in lagere resolutie (tijdens het typen), even later scherp
+  let scherpTimer = null;
+  async function zet(spec, snel) {
     const nr = ++bouwNr;
+    clearTimeout(scherpTimer);
+    if (snel) scherpTimer = setTimeout(() => nr === bouwNr && zet(spec), 1200);
     let front = null;
     laatst = null;
     if (spec.plaat) {
@@ -318,7 +322,7 @@ export function maakVoorbeeld() {
         const v = spec.versiering;
         const fotoIm = v && v.foto ? await laadFoto(v.foto).catch(() => null) : null;
         if (nr !== bouwNr) return;
-        front = voorkant(spec, im, fotoIm);
+        front = voorkant(spec, im, fotoIm, snel ? 1024 : 2048);
         laatst = { spec, im, fotoIm, front };
       } catch (e) {
         front = null;
@@ -549,7 +553,143 @@ export function maakVoorbeeld() {
    *  eig    — R = gepolijst (1) of niet (0), G = ruwheid, B = metaal (verguld/verzilverd)
    *  nrm    — normal map: ingehakte letters en lijnen (V-groef), opliggend fotomedaillon */
   function voorkant(spec, im, fotoIm, max = 2048) {
+    const b = voorBasis(spec, im, max);
+    const { p, cw, ch, pc, w, h, minX, maxY, n } = b;
+    const vakken = [];
+    // letters en symbool (L), fotomedaillon: foto (F), rand (R), alles samen (M) — alleen in het gebied Q
+    let el = null;
+    if (p.tekstvak) {
+      const [tx, ty, tw, th] = p.tekstvak;
+      const vak = { x: (tx * p.kx - minX) * pc, y: (maxY - ty * p.ky) * pc, w: tw * p.kx * pc, h: th * p.ky * pc, pc };
+      const mctx = werkDoek(8, 8);
+      const ind = indeling(mctx, spec, vak);
+      // zelf versleept: verschuiving (cm) bovenop de automatische plaats, binnen de steen
+      const schuif = (spec.versiering && spec.versiering.schuif) || {};
+      const leg = (naam, x, y, bb, hh) => {
+        const auto = { naam, x: x / pc, y: y / pc, b: bb / pc, h: hh / pc, W: w, H: h };
+        const [dx, dy] = klem(auto, schuif[naam] || [0, 0]);
+        vakken.push(auto);
+        return [dx * pc, dy * pc];
+      };
+      const dozen = [];
+      if (ind.tekst) {
+        const t = ind.tekst;
+        const [dx, dy] = leg("tekst", t.cx - t.bw / 2, t.cy - t.bh / 2, t.bw, t.bh);
+        t.cx += dx;
+        t.cy += dy;
+        const ruim = t.size * 0.6; // letters kunnen iets buiten de gemeten maat komen
+        dozen.push([t.cx - t.bw / 2 - ruim, t.cy - t.bh / 2 - ruim, t.bw + 2 * ruim, t.bh + 2 * ruim]);
+      }
+      ind.items.forEach((it) => {
+        const [dx, dy] = leg(it.naam, it.x, it.y, it.b, it.h);
+        it.x += dx;
+        it.y += dy;
+        if (it.soort === "symbool" || fotoIm) dozen.push([it.x - 2, it.y - 2, it.b + 4, it.h + 4]);
+      });
+      if (dozen.length) {
+        // gebied Q: alle dozen samen, plus ruimte voor vervaging en schaduw
+        const marge = 2 * Math.max(b.rL, b.rS) + Math.max(b.sx, b.sy) + 4;
+        const x0 = Math.max(0, Math.floor(Math.min(...dozen.map((d) => d[0])) - marge));
+        const y0 = Math.max(0, Math.floor(Math.min(...dozen.map((d) => d[1])) - marge));
+        const x1 = Math.min(cw, Math.ceil(Math.max(...dozen.map((d) => d[0] + d[2])) + marge));
+        const y1 = Math.min(ch, Math.ceil(Math.max(...dozen.map((d) => d[1] + d[3])) + marge));
+        if (x1 > x0 && y1 > y0) el = maskers(ind, fotoIm, { x0, y0, qw: x1 - x0, qh: y1 - y0 });
+      }
+    }
+    const kleur = new ImageData(new Uint8ClampedArray(b.kleur), cw, ch);
+    const eig = new ImageData(new Uint8ClampedArray(b.eig), cw, ch);
+    const nrm = new ImageData(new Uint8ClampedArray(b.nrm), cw, ch);
+    if (el) meng(b, spec, el, kleur.data, eig.data, nrm.data);
+
+    const maps = {};
+    for (const [naam, beeld] of [["kleur", kleur], ["eig", eig], ["nrm", nrm]]) {
+      const bron = doek(cw, ch);
+      bron.getContext("2d").putImageData(beeld, 0, 0);
+      const t = new CanvasTexture(bron);
+      if (naam === "kleur") t.colorSpace = SRGBColorSpace;
+      t.anisotropy = aniso;
+      t.minFilter = LinearMipmapLinearFilter;
+      // uv's van de voorkant zijn in cm (x, y): omrekenen naar het plaatje
+      t.repeat.set(1 / w, 1 / h);
+      t.offset.set(-minX / w, 0);
+      maps[naam] = t;
+    }
+    maps.vakken = vakken;
+    maps.minX = minX;
+    maps.maxY = maxY;
+    return maps;
+  }
+
+  // één herbruikbaar werkdoek voor maskers (niet steeds een nieuw canvas maken)
+  let werk = null;
+  function werkDoek(bw, bh) {
+    if (!werk) werk = doek(bw, bh);
+    if (werk.width < bw || werk.height < bh) {
+      werk.width = Math.max(werk.width, bw);
+      werk.height = Math.max(werk.height, bh);
+    }
+    const ctx = werk.getContext("2d", { willReadFrequently: true });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, werk.width, werk.height);
+    return ctx;
+  }
+
+  // maskers van letters, symbool en foto, alleen voor het gebied q (lokale pixels)
+  function maskers(ind, fotoIm, q) {
+    const { x0, y0, qw, qh } = q;
+    const qn = qw * qh;
+    const ctx = werkDoek(qw, qh);
+    const schoon = () => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, qw, qh);
+      ctx.setTransform(1, 0, 0, 1, -x0, -y0);
+      ctx.fillStyle = "#fff";
+    };
+    const el = Object.assign({ L: null, M: null, F: null, R: null, fotoPix: null }, q);
+    schoon();
+    let iets = false;
+    if (ind.tekst) {
+      tekstTeken(ctx, ind.tekst);
+      iets = true;
+    }
+    ind.items.forEach((it) => {
+      if (it.soort !== "symbool") return;
+      Symbolen.teken(ctx, it.id, it.x, it.y, it.b, it.h, it.spiegel);
+      iets = true;
+    });
+    if (iets) el.L = alfa(ctx, qw, qh);
+    const fi = fotoIm && ind.items.find((it) => it.soort === "foto");
+    if (fi) {
+      const ovaal = (inset) => {
+        schoon();
+        ctx.beginPath();
+        ctx.ellipse(fi.x + fi.b / 2, fi.y + fi.h / 2, fi.b / 2 - inset, fi.h / 2 - inset, 0, 0, Math.PI * 2);
+        ctx.fill();
+        return alfa(ctx, qw, qh);
+      };
+      const rand = Math.max(1.5, Math.min(fi.b, fi.h) * 0.055);
+      el.M = ovaal(0);
+      el.F = ovaal(rand);
+      el.R = new Float32Array(qn);
+      for (let i = 0; i < qn; i++) el.R[i] = Math.max(0, el.M[i] - el.F[i]);
+      // foto passend in het ovaal (vullend, gezicht zit meestal iets boven het midden)
+      const ib = fi.b - 2 * rand, ih = fi.h - 2 * rand;
+      const fw = fotoIm.naturalWidth, fh = fotoIm.naturalHeight;
+      const f = Math.max(ib / fw, ih / fh);
+      schoon();
+      ctx.drawImage(fotoIm, fi.x + fi.b / 2 - (fw * f) / 2, fi.y + rand + (ih - fh * f) * 0.4, fw * f, fh * f);
+      el.fotoPix = ctx.getImageData(0, 0, qw, qh).data;
+    }
+    return el;
+  }
+
+  /* Steen met de tekening uit de folder, zonder letters: bewaard, want die verandert niet als je typt.
+   * Geeft ook de kant-en-klare kleur, eig en nrm zonder letters. */
+  const basisCache = new Map();
+  function voorBasis(spec, im, max) {
     const p = spec.plaat;
+    const key = [im.src, p.kx, p.ky, p.schaal, p.midden, p.basis, JSON.stringify(spec.steenPlaat), max].join("|");
+    if (basisCache.has(key)) return basisCache.get(key);
     let minX = Infinity, maxX = -Infinity, maxY = 0;
     p.vormen.forEach((vm) => vm.rand.forEach(([u, v]) => {
       minX = Math.min(minX, u * p.kx);
@@ -569,222 +709,173 @@ export function maakVoorbeeld() {
     if (pat.setTransform) pat.setTransform(new DOMMatrix().scale((pc * TEGEL) / 512));
     ctx.fillStyle = pat;
     ctx.fillRect(0, 0, cw, ch);
-    const kleur = ctx.getImageData(0, 0, cw, ch);
+    const steenPix = ctx.getImageData(0, 0, cw, ch).data;
 
-    const vakken = [];
-    // maskers: lijnen en vlakken uit de tekening, en de letters
-    const mc = doek(cw, ch);
-    const mctx = mc.getContext("2d", { willReadFrequently: true });
+    // lijnen en vlakken uit de tekening
+    ctx.clearRect(0, 0, cw, ch);
     const ax = p.schaal * p.kx * pc, ay = p.schaal * p.ky * pc;
     const bx = (-p.midden * p.schaal * p.kx - minX) * pc;
     const by = (maxY - p.basis * p.schaal * p.ky) * pc;
-    mctx.drawImage(detailMasker(im), bx, by, im.naturalWidth * ax, im.naturalHeight * ay);
-    const D = alfa(mctx, cw, ch);
-    // letters en symbool (L), fotomedaillon: foto (F), rand (R), alles samen (M)
-    let L = null, F = null, R = null, M = null, fotoPix = null;
-    if (p.tekstvak) {
-      const [tx, ty, tw, th] = p.tekstvak;
-      const vak = { x: (tx * p.kx - minX) * pc, y: (maxY - ty * p.ky) * pc, w: tw * p.kx * pc, h: th * p.ky * pc, pc };
-      const ind = indeling(mctx, spec, vak);
-      // zelf versleept: verschuiving (cm) bovenop de automatische plaats, binnen de steen
-      const schuif = (spec.versiering && spec.versiering.schuif) || {};
-      const leg = (naam, x, y, b, hh) => {
-        const auto = { naam, x: x / pc, y: y / pc, b: b / pc, h: hh / pc, W: w, H: h };
-        const [dx, dy] = klem(auto, schuif[naam] || [0, 0]);
-        vakken.push(auto);
-        return [dx * pc, dy * pc];
-      };
-      if (ind.tekst) {
-        const t = ind.tekst;
-        const [dx, dy] = leg("tekst", t.cx - t.bw / 2, t.cy - t.bh / 2, t.bw, t.bh);
-        t.cx += dx;
-        t.cy += dy;
-      }
-      ind.items.forEach((it) => {
-        const [dx, dy] = leg(it.naam, it.x, it.y, it.b, it.h);
-        it.x += dx;
-        it.y += dy;
-      });
-      mctx.clearRect(0, 0, cw, ch);
-      mctx.fillStyle = "#fff";
-      let iets = false;
-      if (ind.tekst) {
-        tekstTeken(mctx, ind.tekst);
-        iets = true;
-      }
-      ind.items.forEach((it) => {
-        if (it.soort !== "symbool") return;
-        Symbolen.teken(mctx, it.id, it.x, it.y, it.b, it.h, it.spiegel);
-        iets = true;
-      });
-      if (iets) L = alfa(mctx, cw, ch);
-      const fi = fotoIm && ind.items.find((it) => it.soort === "foto");
-      if (fi) {
-        const ovaal = (inset) => {
-          mctx.clearRect(0, 0, cw, ch);
-          mctx.beginPath();
-          mctx.ellipse(fi.x + fi.b / 2, fi.y + fi.h / 2, fi.b / 2 - inset, fi.h / 2 - inset, 0, 0, Math.PI * 2);
-          mctx.fill();
-          return alfa(mctx, cw, ch);
-        };
-        const rand = Math.max(1.5, Math.min(fi.b, fi.h) * 0.055);
-        M = ovaal(0);
-        F = ovaal(rand);
-        R = new Float32Array(n);
-        for (let i = 0; i < n; i++) R[i] = Math.max(0, M[i] - F[i]);
-        // foto passend in het ovaal (vullend, gezicht zit meestal iets boven het midden)
-        const ib = fi.b - 2 * rand, ih = fi.h - 2 * rand;
-        const fw = fotoIm.naturalWidth, fh = fotoIm.naturalHeight;
-        const f = Math.max(ib / fw, ih / fh);
-        mctx.clearRect(0, 0, cw, ch);
-        mctx.drawImage(fotoIm, fi.x + fi.b / 2 - (fw * f) / 2, fi.y + rand + (ih - fh * f) * 0.4, fw * f, fh * f);
-        fotoPix = mctx.getImageData(0, 0, cw, ch).data;
-      }
-    }
+    ctx.drawImage(detailMasker(im), bx, by, im.naturalWidth * ax, im.naturalHeight * ay);
+    const D = alfa(ctx, cw, ch);
+    cv.width = cv.height = 1; // geheugen vrij
 
-    // samenvoegen
-    const donker = SteenTextuur.helderheid(spec.steenPlaat) < 0.4;
+    const rD = Math.max(1, Math.round(0.12 * pc));
+    const b = {
+      p, minX, maxY, w, h, pc, cw, ch, n, steen: steenPix, D, vD: vervaag(D, cw, ch, rD), rD,
+      rL: Math.max(1, Math.round(0.16 * pc)), rR: Math.max(1, Math.round(0.12 * pc)), rS: Math.max(1, Math.round(0.35 * pc)),
+      sx: Math.round(0.25 * pc), sy: Math.round(0.4 * pc),
+      donker: SteenTextuur.helderheid(spec.steenPlaat) < 0.4,
+    };
+    b.kleur = new Uint8ClampedArray(n * 4);
+    b.eig = new Uint8ClampedArray(n * 4);
+    b.nrm = new Uint8ClampedArray(n * 4);
+    meng(b, spec, { x0: 0, y0: 0, qw: cw, qh: ch, L: null, M: null, alles: true }, b.kleur, b.eig, b.nrm);
+    basisCache.set(key, b);
+    while (basisCache.size > 3) basisCache.delete(basisCache.keys().next().value);
+    return b;
+  }
+
+  /* Kleur, eigenschappen en normal map uitrekenen voor het gebied el (x0, y0, qw × qh), met de
+   * maskers van el (lokaal). Schrijft in k, e en nd (hele plaat).
+   *  kleur  — steen, gezandstraalde delen uit de tekening, letters, symbool en foto
+   *  eig    — R = gepolijst (1) of niet (0), G = ruwheid, B = metaal (verguld/verzilverd)
+   *  nrm    — normal map: ingehakte letters en lijnen (V-groef), opliggend fotomedaillon */
+  function meng(b, spec, el, k, e, nd) {
+    const { cw, ch, D, vD, steen } = b;
+    const { x0, y0, qw, qh, L, M, F, R, fotoPix } = el;
+    const qn = qw * qh;
     const lt = spec.tekst ? LETTERKLEUREN[spec.tekst.kleur] : null;
     const lk = lt ? rgb(lt.kleur) : null;
     // gezandstraald/gefrijnd: op donkere steen lichtgrijs, op lichte steen iets donkerder
-    const dDoel = donker ? [222, 220, 216] : [70, 67, 63], dMix = donker ? 0.45 : 0.22;
-    const zDoel = donker ? [226, 224, 220] : [96, 92, 88], zMix = donker ? 0.5 : 0.28;
-    const k = kleur.data;
-    const eig = new ImageData(cw, ch), e = eig.data;
+    const dDoel = b.donker ? [222, 220, 216] : [70, 67, 63], dMix = b.donker ? 0.45 : 0.22;
+    const zDoel = b.donker ? [226, 224, 220] : [96, 92, 88], zMix = b.donker ? 0.5 : 0.28;
     const v = spec.versiering || {};
     // rand van het medaillon: zelfde metaal als de letters, anders zilver
     const randType = lt && lt.metaal ? lt : LETTERKLEUREN.zilver;
     const rk = rgb(randType.kleur);
-    const sx = Math.round(0.25 * pc), sy = Math.round(0.4 * pc);
-    const S = M ? vervaag(M, cw, ch, Math.max(1, Math.round(0.35 * pc))) : null;
-    for (let i = 0, o = 0; i < n; i++, o += 4) {
-      let r = k[o], gg = k[o + 1], b = k[o + 2];
-      const d = D[i], l = L ? L[i] : 0;
-      let cc = 1, ruw = 0.5, met = 0;
-      if (d > 0) {
-        const f = d * dMix;
-        r += (dDoel[0] - r) * f;
-        gg += (dDoel[1] - gg) * f;
-        b += (dDoel[2] - b) * f;
-        cc -= d;
-        ruw += (0.85 - ruw) * d;
-      }
-      if (l > 0) {
-        if (lk) {
-          r += (lk[0] - r) * l;
-          gg += (lk[1] - gg) * l;
-          b += (lk[2] - b) * l;
-          ruw += (lt.ruw - ruw) * l;
-          if (lt.metaal) met = l;
-        } else {
-          const f = l * zMix;
-          r += (zDoel[0] - r) * f;
-          gg += (zDoel[1] - gg) * f;
-          b += (zDoel[2] - b) * f;
-          ruw += (0.88 - ruw) * l;
-        }
-        cc *= 1 - l;
-      }
-      if (M) {
-        // schaduw van het opliggende medaillon (licht van linksboven)
-        const j = i - sy * cw - sx;
-        const sch = j >= 0 && j < n ? S[j] * (1 - M[i]) * 0.5 : 0;
-        r *= 1 - sch;
-        gg *= 1 - sch;
-        b *= 1 - sch;
-        const f = F[i], rr = R[i];
-        if (f > 0) {
-          // porselein: de foto, glanzend
-          let fr = fotoPix[o], fg = fotoPix[o + 1], fb = fotoPix[o + 2];
-          if (v.fotoZw) fr = fg = fb = fr * 0.3 + fg * 0.59 + fb * 0.11;
-          r += (fr - r) * f;
-          gg += (fg - gg) * f;
-          b += (fb - b) * f;
-          ruw += (0.3 - ruw) * f;
-          cc += (1 - cc) * f;
-          met *= 1 - f;
-        }
-        if (rr > 0) {
-          r += (rk[0] - r) * rr;
-          gg += (rk[1] - gg) * rr;
-          b += (rk[2] - b) * rr;
-          ruw += (randType.ruw - ruw) * rr;
-          met = Math.max(met, rr);
-          cc *= 1 - rr;
-        }
-      }
-      k[o] = r;
-      k[o + 1] = gg;
-      k[o + 2] = b;
-      e[o] = Math.max(0, cc) * 255;
-      e[o + 1] = ruw * 255;
-      e[o + 2] = met * 255;
-      e[o + 3] = 255;
-    }
+    const { sx, sy } = b;
+    const S = M ? vervaag(M, qw, qh, b.rS) : null;
+    // de buitenste rij pixels van het gebied blijft zoals de basis (daar is de normal map niet volledig te rekenen),
+    // behalve aan de rand van de plaat
+    const bx0 = x0 > 0 ? 1 : 0, by0 = y0 > 0 ? 1 : 0;
+    const bx1 = x0 + qw < cw ? qw - 1 : qw, by1 = y0 + qh < ch ? qh - 1 : qh;
 
-    // reliëf: letters en lijnen liggen dieper (V-groef)
-    const H = new Float32Array(n);
-    const rL = Math.max(1, Math.round(0.16 * pc)), rD = Math.max(1, Math.round(0.12 * pc));
-    const vD = vervaag(D, cw, ch, rD);
-    for (let i = 0; i < n; i++) H[i] = -0.6 * vD[i];
+    // reliëf: letters en lijnen liggen dieper (V-groef); medaillon ligt op de steen, met een bolle rand
+    // He: alleen het deel van letters, symbool en medaillon (0 = daar verandert niets t.o.v. de basis)
+    const He = new Float32Array(qn);
     if (L) {
-      const vL = vervaag(L, cw, ch, rL);
-      for (let i = 0; i < n; i++) H[i] -= vL[i];
+      const vL = vervaag(L, qw, qh, b.rL);
+      for (let i = 0; i < qn; i++) He[i] -= vL[i];
     }
     if (M) {
-      // medaillon ligt op de steen, met een bolle rand
-      const vM = vervaag(M, cw, ch, rD), vR = vervaag(R, cw, ch, Math.max(1, Math.round(0.12 * pc)));
-      for (let i = 0; i < n; i++) H[i] += 0.5 * vM[i] + 0.8 * vR[i];
+      const vM = vervaag(M, qw, qh, b.rD), vR = vervaag(R, qw, qh, b.rR);
+      for (let i = 0; i < qn; i++) He[i] += 0.5 * vM[i] + 0.8 * vR[i];
     }
-    const nrm = new ImageData(cw, ch), nd = nrm.data;
-    const sterk = 2.2 * rL;
-    for (let y = 0, i = 0; y < ch; y++) {
-      for (let x = 0; x < cw; x++, i++) {
-        const dx = (H[x < cw - 1 ? i + 1 : i] - H[x > 0 ? i - 1 : i]) * 0.5;
-        const dy = (H[y < ch - 1 ? i + cw : i] - H[y > 0 ? i - cw : i]) * 0.5;
+    const H = new Float32Array(qn);
+    for (let y = 0, i = 0; y < qh; y++) {
+      const g = (y0 + y) * cw + x0;
+      for (let x = 0; x < qw; x++, i++) H[i] = He[i] - 0.6 * vD[g + x];
+    }
+    const niets = (j) => He[j] > -1e-4 && He[j] < 1e-4;
+    const sterk = 2.2 * b.rL;
+
+    for (let y = by0; y < by1; y++) {
+      for (let x = bx0; x < bx1; x++) {
+        const i = y * qw + x; // lokaal
+        const sch = M && x >= sx && y >= sy ? S[i - sy * qw - sx] * (1 - M[i]) * 0.5 : 0;
+        // geen letter, medaillon of schaduw in de buurt: dan klopt de basis al
+        if (!el.alles && sch === 0 && (!M || M[i] === 0) && (!L || L[i] === 0) && niets(i) &&
+          niets(x < qw - 1 ? i + 1 : i) && niets(x > 0 ? i - 1 : i) && niets(y < qh - 1 ? i + qw : i) && niets(y > 0 ? i - qw : i)) continue;
+        const gi = (y0 + y) * cw + x0 + x; // hele plaat
+        const o = gi * 4;
+        let r = steen[o], gg = steen[o + 1], bl = steen[o + 2];
+        const d = D[gi], l = L ? L[i] : 0;
+        let cc = 1, ruw = 0.5, met = 0;
+        if (d > 0) {
+          const f = d * dMix;
+          r += (dDoel[0] - r) * f;
+          gg += (dDoel[1] - gg) * f;
+          bl += (dDoel[2] - bl) * f;
+          cc -= d;
+          ruw += (0.85 - ruw) * d;
+        }
+        if (l > 0) {
+          if (lk) {
+            r += (lk[0] - r) * l;
+            gg += (lk[1] - gg) * l;
+            bl += (lk[2] - bl) * l;
+            ruw += (lt.ruw - ruw) * l;
+            if (lt.metaal) met = l;
+          } else {
+            const f = l * zMix;
+            r += (zDoel[0] - r) * f;
+            gg += (zDoel[1] - gg) * f;
+            bl += (zDoel[2] - bl) * f;
+            ruw += (0.88 - ruw) * l;
+          }
+          cc *= 1 - l;
+        }
+        let rr = 0;
+        if (M) {
+          // schaduw van het opliggende medaillon (licht van linksboven)
+          r *= 1 - sch;
+          gg *= 1 - sch;
+          bl *= 1 - sch;
+          const f = F[i];
+          rr = R[i];
+          if (f > 0) {
+            // porselein: de foto, glanzend
+            let fr = fotoPix[i * 4], fg = fotoPix[i * 4 + 1], fb = fotoPix[i * 4 + 2];
+            if (v.fotoZw) fr = fg = fb = fr * 0.3 + fg * 0.59 + fb * 0.11;
+            r += (fr - r) * f;
+            gg += (fg - gg) * f;
+            bl += (fb - bl) * f;
+            ruw += (0.3 - ruw) * f;
+            cc += (1 - cc) * f;
+            met *= 1 - f;
+          }
+          if (rr > 0) {
+            r += (rk[0] - r) * rr;
+            gg += (rk[1] - gg) * rr;
+            bl += (rk[2] - bl) * rr;
+            ruw += (randType.ruw - ruw) * rr;
+            met = Math.max(met, rr);
+            cc *= 1 - rr;
+          }
+        }
+        e[o] = Math.max(0, cc) * 255;
+        e[o + 1] = ruw * 255;
+        e[o + 2] = met * 255;
+        e[o + 3] = 255;
+
+        // normal map
+        const dx = (H[x < qw - 1 ? i + 1 : i] - H[x > 0 ? i - 1 : i]) * 0.5;
+        const dy = (H[y < qh - 1 ? i + qw : i] - H[y > 0 ? i - qw : i]) * 0.5;
         // canvas: y omlaag, textuur: v omhoog
         let nx = -dx * sterk, ny = dy * sterk;
         const len = Math.sqrt(nx * nx + ny * ny + 1);
         nx /= len;
         ny /= len;
-        const o = i * 4;
         nd[o] = (nx * 0.5 + 0.5) * 255;
         nd[o + 1] = (ny * 0.5 + 0.5) * 255;
         nd[o + 2] = (0.5 / len + 0.5) * 255;
         nd[o + 3] = 255;
         // licht en schaduw in de groef (licht van linksboven), zoals je een ingehakte letter ziet
-        const diep = Math.max(D[i], L ? L[i] : 0, R ? R[i] : 0);
+        const diep = Math.max(d, l, rr);
         if (diep > 0) {
           const f = Math.min(1.6, Math.max(0.45, 1 + 1.3 * (nx * -0.55 + ny * 0.83))) - 1;
           const m = 1 + f * diep;
-          k[o] *= m;
-          k[o + 1] *= m;
-          k[o + 2] *= m;
+          r *= m;
+          gg *= m;
+          bl *= m;
         }
+        k[o] = r;
+        k[o + 1] = gg;
+        k[o + 2] = bl;
+        k[o + 3] = 255;
       }
     }
-    ctx.putImageData(kleur, 0, 0);
-
-    const maps = {};
-    for (const [naam, beeld] of [["kleur", cv], ["eig", eig], ["nrm", nrm]]) {
-      let bron = beeld;
-      if (beeld instanceof ImageData) {
-        bron = doek(cw, ch);
-        bron.getContext("2d").putImageData(beeld, 0, 0);
-      }
-      const t = new CanvasTexture(bron);
-      if (naam === "kleur") t.colorSpace = SRGBColorSpace;
-      t.anisotropy = aniso;
-      t.minFilter = LinearMipmapLinearFilter;
-      // uv's van de voorkant zijn in cm (x, y): omrekenen naar het plaatje
-      t.repeat.set(1 / w, 1 / h);
-      t.offset.set(-minX / w, 0);
-      maps[naam] = t;
-    }
-    maps.vakken = vakken;
-    maps.minX = minX;
-    maps.maxY = maxY;
-    return maps;
   }
 
   /* Tekening omzetten in een masker met alleen de lijnen en vlakken (alfa = sterkte). */
